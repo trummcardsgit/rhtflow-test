@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: trummcardsgit/firmenplaner-updates
-          ref: cdb539b52befad70b5c7a51026514776a1cd7c62
+          ref: 39a5ab8e6ab2eedf90eb14df40c6fa225ab5dfce
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
