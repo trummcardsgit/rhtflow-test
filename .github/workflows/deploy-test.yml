@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: trummcardsgit/firmenplaner-updates
-          ref: b787c31e68038c7ae4649240212d282a43b8d03f
+          ref: 7ce7c159275a7d871d74f49b4ca4b0a113e5c5e4
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -35,7 +35,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2215-app.js
+          node --check cloud/staging-preview/rht-v2216-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
@@ -43,6 +43,7 @@ jobs:
           npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund jsdom@26.1.0 playwright@1.58.2
           node cloud/tests/company-search-smoke.mjs
           node cloud/tests/tickets-smoke.mjs
+          node cloud/tests/ticket-comments-smoke.mjs
           node cloud/tests/ticket-text-editor-smoke.mjs
           node cloud/tests/ticket-submenu-smoke.mjs
           node cloud/tests/ticket-dialog-refresh-smoke.mjs
