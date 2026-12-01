@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: trummcardsgit/firmenplaner-updates
-          ref: 91fe27abe6ff58c5809da3259944039bccad9f6f
+          ref: a281766177c4603eae1df595fc94847d50fb8f00
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -35,7 +35,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2227-app.js
+          node --check cloud/staging-preview/rht-v2228-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
