@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: trummcardsgit/firmenplaner-updates
-          ref: b57b1353101239d26576893a791ef12b33be7e86
+          ref: d879bb4a2234197e81d9ee1c709b53b0e1e6229f
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -35,7 +35,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2225-app.js
+          node --check cloud/staging-preview/rht-v2226-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
@@ -48,6 +48,8 @@ jobs:
           node cloud/tests/ticket-submenu-smoke.mjs
           node cloud/tests/ticket-dialog-refresh-smoke.mjs
           node cloud/tests/season-design-smoke.mjs
+          node cloud/tests/menu-preferences-smoke.mjs
+          node cloud/tests/neon-menu-icons-smoke.mjs
           node cloud/tests/season-animated-background-smoke.mjs
           node cloud/tests/frame-guard-smoke.mjs
           node cloud/tests/startup-screen-smoke.mjs
@@ -70,6 +72,7 @@ jobs:
           node cloud/tests/startup-theme-browser.mjs
           node cloud/tests/inventory-season-button-browser.mjs
           RHTFLOW_TEST_BUILD=1 node cloud/tests/season-animated-background-browser.mjs
+          RHTFLOW_TEST_BUILD=1 node cloud/tests/management-menu-browser.mjs
       - name: Validate and isolate service worker
         run: |
           node scripts/verify-build.mjs
