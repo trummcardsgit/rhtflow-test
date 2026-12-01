@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: trummcardsgit/firmenplaner-updates
-          ref: 39a5ab8e6ab2eedf90eb14df40c6fa225ab5dfce
+          ref: 01ec223dc1ceec8e54eb1b364b3ac4b7971c207c
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -38,7 +38,7 @@ jobs:
       - name: Test company search interactions
         working-directory: source
         run: |
-          npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund jsdom@26.1.0
+          npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund jsdom@26.1.0 playwright@1.58.2
           node cloud/tests/company-search-smoke.mjs
           node cloud/tests/tickets-smoke.mjs
           node cloud/tests/ticket-text-editor-smoke.mjs
@@ -53,6 +53,11 @@ jobs:
           node cloud/tests/prestige-admin-smoke.mjs
           node cloud/tests/bp-member-cosmetics-smoke.mjs
           node cloud/tests/vice-city-theme-smoke.mjs
+      - name: Verify avatar frames in Chromium desktop and mobile
+        working-directory: source
+        run: |
+          cloud/node_modules/.bin/playwright install --with-deps chromium
+          node cloud/tests/avatar-frames-browser.mjs
       - name: Validate and isolate service worker
         run: |
           node scripts/verify-build.mjs
