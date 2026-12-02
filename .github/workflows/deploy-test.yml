@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: trummcardsgit/firmenplaner-updates
-          ref: 5bf20f3a8fade2cb11b46007c24c7a2ef3cb6ae8
+          ref: 5aee4f3386b6c22b194a504f1126035c9f8b7b6e
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -41,49 +41,53 @@ jobs:
         working-directory: source
         run: |
           npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund jsdom@26.1.0 playwright@1.58.2
-          node cloud/tests/it-service-smoke.mjs
-          node cloud/tests/company-search-smoke.mjs
-          node cloud/tests/tickets-smoke.mjs
-          node cloud/tests/work-categories-smoke.mjs
-          node cloud/tests/ticket-solution-publication-smoke.mjs
-          node cloud/tests/ticket-close-solution-smoke.mjs
-          node cloud/tests/ticket-inline-checklist-smoke.mjs
-          node cloud/tests/ticket-experience-smoke.mjs
-          node cloud/tests/ticket-attachments-smoke.mjs
-          node cloud/tests/push-security-smoke.mjs
-          node cloud/tests/ticket-push-format-smoke.mjs
-          node cloud/tests/ticket-comments-smoke.mjs
-          node cloud/tests/ticket-text-editor-smoke.mjs
-          node cloud/tests/ticket-submenu-smoke.mjs
-          node cloud/tests/ticket-dialog-refresh-smoke.mjs
-          node cloud/tests/season-design-smoke.mjs
-          node cloud/tests/menu-preferences-smoke.mjs
-          node cloud/tests/neon-menu-icons-smoke.mjs
-          node cloud/tests/season-animated-background-smoke.mjs
-          node cloud/tests/frame-guard-smoke.mjs
-          node cloud/tests/startup-screen-smoke.mjs
-          node cloud/tests/dashboard-new-entry-smoke.mjs
-          node cloud/tests/profile-card-viewer-smoke.mjs
-          node cloud/tests/profile-avatar-smoke.mjs
-          node cloud/tests/avatar-frames-smoke.mjs
-          node cloud/tests/bp-animated-upload-smoke.mjs
-          node cloud/tests/bp-inventory-smoke.mjs
-          node cloud/tests/bp-studio-smoke.mjs
-          node cloud/tests/prestige-admin-smoke.mjs
-          node cloud/tests/bp-member-cosmetics-smoke.mjs
-          node cloud/tests/vice-city-theme-smoke.mjs
+          status=0
+          node cloud/tests/it-service-smoke.mjs || status=1
+          node cloud/tests/company-search-smoke.mjs || status=1
+          node cloud/tests/tickets-smoke.mjs || status=1
+          node cloud/tests/work-categories-smoke.mjs || status=1
+          node cloud/tests/ticket-solution-publication-smoke.mjs || status=1
+          node cloud/tests/ticket-close-solution-smoke.mjs || status=1
+          node cloud/tests/ticket-inline-checklist-smoke.mjs || status=1
+          node cloud/tests/ticket-experience-smoke.mjs || status=1
+          node cloud/tests/ticket-attachments-smoke.mjs || status=1
+          node cloud/tests/push-security-smoke.mjs || status=1
+          node cloud/tests/ticket-push-format-smoke.mjs || status=1
+          node cloud/tests/ticket-comments-smoke.mjs || status=1
+          node cloud/tests/ticket-text-editor-smoke.mjs || status=1
+          node cloud/tests/ticket-submenu-smoke.mjs || status=1
+          node cloud/tests/ticket-dialog-refresh-smoke.mjs || status=1
+          node cloud/tests/season-design-smoke.mjs || status=1
+          node cloud/tests/menu-preferences-smoke.mjs || status=1
+          node cloud/tests/neon-menu-icons-smoke.mjs || status=1
+          node cloud/tests/season-animated-background-smoke.mjs || status=1
+          node cloud/tests/frame-guard-smoke.mjs || status=1
+          node cloud/tests/startup-screen-smoke.mjs || status=1
+          node cloud/tests/dashboard-new-entry-smoke.mjs || status=1
+          node cloud/tests/profile-card-viewer-smoke.mjs || status=1
+          node cloud/tests/profile-avatar-smoke.mjs || status=1
+          node cloud/tests/avatar-frames-smoke.mjs || status=1
+          node cloud/tests/bp-animated-upload-smoke.mjs || status=1
+          node cloud/tests/bp-inventory-smoke.mjs || status=1
+          node cloud/tests/bp-studio-smoke.mjs || status=1
+          node cloud/tests/prestige-admin-smoke.mjs || status=1
+          node cloud/tests/bp-member-cosmetics-smoke.mjs || status=1
+          node cloud/tests/vice-city-theme-smoke.mjs || status=1
+          exit $status
       - name: Verify avatar frames in Chromium desktop and mobile
         working-directory: source
         run: |
           cloud/node_modules/.bin/playwright install --with-deps chromium
-          RHTFLOW_TEST_BUILD=1 node cloud/tests/avatar-frames-browser.mjs
-          node cloud/tests/pwa-update-browser.mjs
-          node cloud/tests/startup-theme-browser.mjs
-          node cloud/tests/inventory-season-button-browser.mjs
-          RHTFLOW_TEST_BUILD=1 node cloud/tests/season-animated-background-browser.mjs
-          RHTFLOW_TEST_BUILD=1 node cloud/tests/management-menu-browser.mjs
-          node cloud/tests/ticket-editor-browser.mjs
-          RHTFLOW_TEST_BUILD=1 node cloud/tests/ticket-experience-browser.mjs
+          status=0
+          RHTFLOW_TEST_BUILD=1 node cloud/tests/avatar-frames-browser.mjs || status=1
+          node cloud/tests/pwa-update-browser.mjs || status=1
+          node cloud/tests/startup-theme-browser.mjs || status=1
+          node cloud/tests/inventory-season-button-browser.mjs || status=1
+          RHTFLOW_TEST_BUILD=1 node cloud/tests/season-animated-background-browser.mjs || status=1
+          RHTFLOW_TEST_BUILD=1 node cloud/tests/management-menu-browser.mjs || status=1
+          node cloud/tests/ticket-editor-browser.mjs || status=1
+          RHTFLOW_TEST_BUILD=1 node cloud/tests/ticket-experience-browser.mjs || status=1
+          exit $status
       - name: Validate and isolate service worker
         run: |
           node scripts/verify-build.mjs
