@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: trummcardsgit/firmenplaner-updates
-          ref: f7ad731ffd9f948907b67dd7038e3cf5344adafb
+          ref: 15a9df0601168e7acaae97039cd1a084fdc66752
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -35,7 +35,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2237-app.js
+          node --check cloud/staging-preview/rht-v2238-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
@@ -55,6 +55,7 @@ jobs:
           node cloud/tests/ticket-push-format-smoke.mjs || status=1
           node cloud/tests/ticket-comments-smoke.mjs || status=1
           node cloud/tests/ticket-text-editor-smoke.mjs || status=1
+          node cloud/tests/entry-text-editor-smoke.mjs || status=1
           node cloud/tests/ticket-submenu-smoke.mjs || status=1
           node cloud/tests/ticket-dialog-refresh-smoke.mjs || status=1
           node cloud/tests/season-design-smoke.mjs || status=1
@@ -86,6 +87,7 @@ jobs:
           RHTFLOW_TEST_BUILD=1 node cloud/tests/season-animated-background-browser.mjs || status=1
           RHTFLOW_TEST_BUILD=1 node cloud/tests/management-menu-browser.mjs || status=1
           node cloud/tests/ticket-editor-browser.mjs || status=1
+          node cloud/tests/ticket-season-browser.mjs || status=1
           RHTFLOW_TEST_BUILD=1 node cloud/tests/ticket-experience-browser.mjs || status=1
           exit $status
       - name: Validate and isolate service worker
