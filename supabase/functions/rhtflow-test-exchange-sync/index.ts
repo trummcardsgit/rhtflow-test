@@ -2,10 +2,16 @@ import {timingSafeEqual} from "node:crypto";
 // TEST-only read-only Exchange import. No mail write/send endpoints are used.
 const project = "https://cpycfxolqpidfjbhhsmr.supabase.co";
 const graph = "https://graph.microsoft.com";
+const cors = {
+  "Access-Control-Allow-Origin":"https://trummcardsgit.github.io",
+  "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods":"POST, OPTIONS",
+  "Vary":"Origin",
+};
 const secret = (key: string) => Deno.env.get(key) ?? "";
 const guid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function response(status: number, body: object, headers = {}) {
-  return Response.json(body, { status, headers });
+  return Response.json(body, { status, headers:{...cors,...headers} });
 }
 async function matchSecret(given: string, expected: string) {
   if (expected.length < 32 || given.length > 256) return false;
@@ -14,16 +20,29 @@ async function matchSecret(given: string, expected: string) {
   return timingSafeEqual(new Uint8Array(a),new Uint8Array(b));
 }
 Deno.serve(async req => {
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
   if (req.method !== "POST") return response(405,{error:"Method not allowed"});
   if (secret("SUPABASE_URL").replace(/\/$/,"") !== project) return response(503,{error:"Nur im Testsystem verfügbar"});
-  if (!await matchSecret(req.headers.get("x-exchange-sync-key") ?? "",secret("EXCHANGE_SYNC_KEY"))) return response(401,{error:"Nicht autorisiert"});
+  const scheduled=await matchSecret(req.headers.get("x-exchange-sync-key") ?? "",secret("EXCHANGE_SYNC_KEY"));
+  if(!scheduled){
+    const jwt=req.headers.get("Authorization");
+    if(!jwt?.startsWith("Bearer ")||jwt.length>8192)return response(401,{error:"Nicht autorisiert"});
+    try{
+      const permission=await fetch(project+"/rest/v1/rpc/tp_exchange_inbox_can_sync",{
+        method:"POST",headers:{apikey:secret("SUPABASE_ANON_KEY"),Authorization:jwt,"Content-Type":"application/json"},
+        body:"{}",signal:AbortSignal.timeout(6000),redirect:"error"
+      });
+      if(!permission.ok||await permission.json()!==true)return response(403,{error:"Nur TEST-Administratoren dürfen den Abruf starten"});
+    }catch{return response(503,{error:"Testberechtigung konnte nicht geprüft werden"});}
+  }
   const tenant=secret("EXCHANGE_TENANT_ID"),client=secret("EXCHANGE_CLIENT_ID"),credential=secret("EXCHANGE_CLIENT_SECRET");
   const mailbox=secret("EXCHANGE_TEST_MAILBOX").trim().toLowerCase(),folderName=secret("EXCHANGE_TEST_FOLDER_NAME").trim();
   const validFolder=(value: string)=>/^[A-Za-z0-9_=+\/-]{8,1024}$/.test(value);
   let folder=secret("EXCHANGE_TEST_FOLDER_ID").trim();
-  const since=Date.parse(secret("EXCHANGE_IMPORT_FROM"));
+  const cutoff=secret("EXCHANGE_IMPORT_FROM");
+  const since=cutoff?Date.parse(cutoff):scheduled?NaN:Date.now()-86400000;
   const serverKey=secret("SUPABASE_SERVICE_ROLE_KEY");
-  if (secret("EXCHANGE_ENABLED")!=="true"||!guid.test(tenant)||!guid.test(client)||!credential||!serverKey||
+  if ((scheduled&&secret("EXCHANGE_ENABLED")!=="true")||!guid.test(tenant)||!guid.test(client)||!credential||!serverKey||
       !/^[^\s@]+@[^\s@]+$/.test(mailbox)||!(validFolder(folder)||(!folder&&folderName==="TESTSYSTEM"))||!Number.isFinite(since)) {
     return response(503,{error:"Testimport ist nicht eingerichtet"});
   }
@@ -47,6 +66,16 @@ Deno.serve(async req => {
     if(!token.ok)throw Error("Token request failed");
     const {access_token}=await token.json();
     if(typeof access_token!=="string"||!access_token)throw Error("Missing token");
+    // Reject visible Entra-wide mail grants before calling Graph. The Exchange-side scope remains authoritative.
+    try{
+      const encoded=access_token.split(".")[1];
+      if(encoded){
+        const claims=JSON.parse(atob(encoded.replace(/-/g,"+").replace(/_/g,"/")));
+        if(Array.isArray(claims.roles)&&claims.roles.some((role:unknown)=>typeof role==="string"&&/^(mail[.-]|exchange\.manageasapp|full_access_as_app)/i.test(role))){
+          return response(412,{error:"Mandantenweite Mailrechte erkannt. Bitte nur Exchange Application RBAC verwenden."});
+        }
+      }
+    }catch{/* Graph credentials may be opaque; the tenant's actual resource scope is still required. */}
     const headers={Authorization:"Bearer "+access_token,Prefer:'IdType="ImmutableId", outlook.body-content-type="text", odata.maxpagesize=20'};
     async function readGraph(url:string) {
       const r=await fetch(url,{headers,signal:AbortSignal.timeout(8000),redirect:"error"});

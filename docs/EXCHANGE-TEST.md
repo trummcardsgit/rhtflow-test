@@ -20,8 +20,11 @@ Im Supabase-Testprojekt beim Edge-Dienst `rhtflow-test-exchange-sync`:
 | `EXCHANGE_TEST_MAILBOX`, `EXCHANGE_TEST_FOLDER_NAME` | freigegebenes Postfach und genau `TESTSYSTEM` (alternativ `EXCHANGE_TEST_FOLDER_ID`) |
 | `EXCHANGE_IMPORT_FROM` | UTC-Startzeit als ISO-Datum; ältere E-Mails werden übersprungen |
 | `EXCHANGE_SYNC_KEY` | unabhängiger Zufallswert mit mindestens 32 Zeichen, nur für den Hintergrundaufruf |
-| `EXCHANGE_ENABLED` | erst nach Prüfung der Einstellungen auf `true` setzen |
+| `EXCHANGE_ENABLED` | nur für einen ausdrücklich aktivierten Hintergrundabruf auf `true` setzen |
 
-Der Dienst ist ohne vollständige Konfiguration deaktiviert. Für den ersten einmaligen Aufruf eine serverseitige, gültige Authentifizierung des TEST-Projekts und den Header `x-exchange-sync-key` verwenden. Danach im Testmenü „E-Mail-Eingang“ öffnen: synthetische Nachrichten prüfen, ein Ticket speichern, den Import wiederholen und prüfen, dass kein Duplikat erscheint. Erst nach diesem Live-Test einen regelmäßigen serverseitigen Job mit sicher hinterlegter Authentifizierung konfigurieren. Bei Microsoft-Drosselung die `Retry-After`-Angabe beachten. Der Dienst speichert den letzten erfolgreich verarbeiteten Delta-Zeiger.
+Für den ersten manuellen Abruf in RHTFLOW TEST als Administrator anmelden und **E-Mail-Eingang → Testordner abrufen** wählen. Dabei ist kein separater Trigger-Schlüssel und keine Aktivierung eines Hintergrundjobs nötig. Ohne festen Startzeitpunkt werden beim manuellen Abruf nur Testmails aus den letzten 24 Stunden berücksichtigt. Das Postfach wird nie verändert. Für einen regelmäßigen Job sind Startzeit, Trigger-Schlüssel und ausdrückliche Aktivierung erforderlich. Bei Drosselung die `Retry-After`-Angabe beachten. Der Dienst speichert den letzten erfolgreich verarbeiteten Delta-Zeiger.
+
+Unter **Verwaltung → Benutzerverwaltung → Season-Editor** kann dem Menüpunkt **E-Mail-Eingang** je Season ein eigenes Icon zugewiesen werden. Es gilt für Desktopleiste, Smartphone-Menü und Seitenkopf.
+
 
 [Supabase: Edge Functions planen](https://supabase.com/docs/guides/functions/schedule-functions)
