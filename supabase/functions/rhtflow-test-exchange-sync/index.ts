@@ -32,7 +32,7 @@ Deno.serve(async req => {
         method:"POST",headers:{apikey:secret("SUPABASE_ANON_KEY"),Authorization:jwt,"Content-Type":"application/json"},
         body:"{}",signal:AbortSignal.timeout(6000),redirect:"error"
       });
-      if(!permission.ok||await permission.json()!==true)return response(403,{error:"Nur TEST-Administratoren dürfen den Abruf starten"});
+      if(!permission.ok||await permission.json()!==true)return response(403,{error:"Nur aktive TEST-Benutzer mit bestätigter Zwei-Faktor-Anmeldung dürfen den Abruf starten"});
     }catch{return response(503,{error:"Testberechtigung konnte nicht geprüft werden"});}
   }
   const tenant=secret("EXCHANGE_TENANT_ID"),client=secret("EXCHANGE_CLIENT_ID"),credential=secret("EXCHANGE_CLIENT_SECRET");

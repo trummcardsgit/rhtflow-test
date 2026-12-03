@@ -1,0 +1,230 @@
+diff --git a/cloud/public/app.js b/cloud/public/app.js
+index 68b56da..6411d0c 100644
+--- a/cloud/public/app.js
++++ b/cloud/public/app.js
+@@ -118,7 +118,7 @@ async function loadMenuPreferences(uid){
+   menuReady=true;
+  }catch(e){if(state.user?.id===uid&&revision===menuRevision){menuReady=false;console.warn("Menüeinstellungen konnten nicht geladen werden",e);}}
+ }
+-const ticketCenter=createTicketCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,refreshApp:load,ticketOrder:()=>menuPrefs.ticket_order,customizeOrder:()=>openMenuEditor(true),uploadConfig:cfg,openExistingFromMail:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},openDevice:id=>{nav("devices");void devices.open(id);}});
++const ticketCenter=createTicketCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,refreshApp:load,ticketOrder:()=>menuPrefs.ticket_order,customizeOrder:()=>openMenuEditor(true),uploadConfig:cfg,canOpenMailDraft:()=>allowedMenu("mailinbox",state.isAdmin),openExistingFromMail:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},openDevice:id=>{nav("devices");void devices.open(id);}});
+ const mailInbox=createExchangeInbox({document,db,allowed:()=>!!state.user&&allowedMenu("mailinbox",state.isAdmin),openDraft:ticketCenter.openMailDraft,notice});
+ const devices=createDeviceCenter({db,config:cfg,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
+ const companyEditor=createCompanyEditor({document,db,userId:()=>state.user?.id,notice,fail,refresh:load});
+@@ -516,7 +516,7 @@ function settings(personalOnly=false){
+  '<p class="install-tip">iPhone: zuerst RHTFLOW über Safari zum Home-Bildschirm hinzufügen und die installierte App öffnen. Danach hier Push aktivieren.</p></div>';
+  const install='<div class="panel"><h2>Als App installieren</h2><p>Auf iPhone: Safari → Teilen → Zum Home-Bildschirm. Auf Android: Chrome → App installieren.</p><button class="primary" id="install-app">App installieren</button><p class="install-tip">RHTFLOW – Zugang nur per Einladung</p></div>';
+  const backup='<div class="panel"><h2>Datensicherung</h2><p>Firmen und Aufgaben als JSON sichern.</p><button class="subtle" id="export-json">Daten exportieren</button></div>';
+- return own+'<div class="panel"><h2>Persönliches Menü</h2><p>'+(state.isAdmin?"Reihenfolge ändern und Menüpunkte persönlich ein- oder ausblenden.":"Reihenfolge ändern. Sichtbare Menüpunkte werden durch deine Rolle bestimmt.")+'</p><button type="button" id="tp-settings-menu" class="primary">Menü anpassen</button></div>'+password+reminder+install+(personalOnly?"":backup);
++ return own+'<div class="panel"><h2>Persönliches Menü</h2><p>Reihenfolge ändern und erlaubte Menüpunkte persönlich ein- oder ausblenden.</p><button type="button" id="tp-settings-menu" class="primary">Menü anpassen</button></div>'+password+reminder+install+(personalOnly?"":backup);
+ }
+ function render(){if(!state.user)return;profile.render();applyEquipment(document,inventory);if(state.view!=="account"&&!allowedMenu(state.view,state.isAdmin))state.view="dashboard";ticketCenter.setMenuVisible(state.view==="tickets");document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));const names={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",mailinbox:"E-Mail-Eingang",statistics:"Statistikcenter",devices:"IT-Geräteverwaltung",inventory:"Inventar",admin:"Benutzerverwaltung",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",settings:"Einstellungen",account:"Mein Konto"};
+ $("page-title").textContent=names[state.view];const menuArt=$("page-menu-art");if(menuArt&&Object.hasOwn(names,state.view)){const src="./icons/hd-"+state.view+".svg";const actualSrc=state.view==="account"?"./icons/hd-settings.svg":["inventory","statistics"].includes(state.view)?"./icons/hd-"+state.view+".avif":src;menuArt.dataset.seasonOriginal=actualSrc;if(menuArt.getAttribute("src")!==actualSrc)menuArt.src=actualSrc;}applySeasonDesign(document,seasonDesign,state.view,seasonBackgrounds);$("new-entry").style.display=["dashboard","account","settings","solutions","projects","documents","career","tickets","mailinbox","statistics","devices","inventory","admin"].includes(state.view)?"none":"block";
+diff --git a/cloud/public/menu-preferences.js b/cloud/public/menu-preferences.js
+index 76bd01f..9fa406d 100644
+--- a/cloud/public/menu-preferences.js
++++ b/cloud/public/menu-preferences.js
+@@ -15,9 +15,9 @@ const clean=a=>[...new Set((Array.isArray(a)?a:[]).filter(k=>typeof k==="string"
+ export function normalizeMenu(value={}){
+  return {menu_order:[...new Set([...clean(value?.menu_order),...defaults])],hidden_items:clean(value?.hidden_items),ticket_order:normalizeTicketOrder(value?.ticket_order)};
+ }
+-export function allowedMenu(key,isAdmin){if(key==="mailinbox")return isAdmin===true&&globalThis.TRUMMPLANER_CONFIG?.staging===true&&globalThis.TRUMMPLANER_CONFIG?.supabaseUrl==="https://cpycfxolqpidfjbhhsmr.supabase.co";return Object.hasOwn(menuItems,key)&&(isAdmin===true||memberMenu.includes(key));}
+-// Personal visibility is not an authorization check. Members retain their role-defined menu.
+-export function visibleMenu(value,isAdmin){const p=normalizeMenu(value),hidden=new Set(isAdmin===true?p.hidden_items:[]);return p.menu_order.filter(k=>allowedMenu(k,isAdmin)&&!hidden.has(k));}
++export function allowedMenu(key,isAdmin){if(key==="mailinbox")return globalThis.TRUMMPLANER_CONFIG?.staging===true&&globalThis.TRUMMPLANER_CONFIG?.supabaseUrl==="https://cpycfxolqpidfjbhhsmr.supabase.co";return Object.hasOwn(menuItems,key)&&(isAdmin===true||memberMenu.includes(key));}
++// Hiding affects the user’s menu only, never the permissions of their role.
++export function visibleMenu(value,isAdmin){const p=normalizeMenu(value),hidden=new Set(p.hidden_items);return p.menu_order.filter(k=>allowedMenu(k,isAdmin)&&!hidden.has(k));}
+ export function moveMenu(value,key,direction,isAdmin){
+  const p=normalizeMenu(value),allowed=p.menu_order.filter(k=>allowedMenu(k,isAdmin)),i=allowed.indexOf(key),j=i+direction;
+  if(i<0||j<0||j>=allowed.length||![-1,1].includes(direction))return p;
+@@ -89,16 +89,16 @@ export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
+  let draft=normalizeMenu(),owner=null,busy=false,epoch=0,ticketOnly=false;
+  function draw(){
+   rows.replaceChildren();
+-  const admin=isAdmin()===true,allowed=topMenu(draft,admin),hidden=new Set(admin?draft.hidden_items:[]);
+-  const help=document.getElementById("tp-menu-help");if(help)help.textContent=admin?"Sortiere dein Menü per Pfeiltasten oder Drag & Drop. Entferne Häkchen, um Haupt- oder Untermenüpunkte auszublenden. Du kannst alles jederzeit wieder einblenden. Die Auswahl gilt auf allen Geräten.":"Sortiere dein Menü per Pfeiltasten oder Drag & Drop. Die sichtbaren Menüpunkte werden durch deine Rolle bestimmt. Die Reihenfolge gilt auf allen Geräten.";
+-  function toggle(keys,show,selector){if(busy||isAdmin()!==true)return;const next=new Set(draft.hidden_items);for(const k of keys){if(show)next.delete(k);else next.add(k);}draft.hidden_items=[...next];draw();rows.querySelector(selector)?.focus();}
++  const admin=isAdmin()===true,allowed=topMenu(draft,admin),hidden=new Set(draft.hidden_items);
++  const help=document.getElementById("tp-menu-help");if(help)help.textContent="Sortiere dein Menü per Pfeiltasten oder Drag & Drop. Entferne Häkchen, um erlaubte Menüpunkte auszublenden. Über „Menü anpassen“ kannst du sie jederzeit wieder einblenden. Die Auswahl gilt auf allen Geräten.";
++  function toggle(keys,show,selector){if(busy||!owner||owner!==userId())return;const next=new Set(draft.hidden_items);for(const k of keys){if(!allowedMenu(k,isAdmin()))continue;if(show)next.delete(k);else next.add(k);}draft.hidden_items=[...next];draw();rows.querySelector(selector)?.focus();}
+   for(const [i,key] of allowed.entries()){
+    const row=document.createElement("div");row.className="tp-menu-row";row.dataset.menuKey=key;
+    const label=document.createElement("span");label.textContent=topLabel(key);
+    const views=groupViews(key).filter(v=>allowedMenu(v,admin)),count=views.filter(v=>!hidden.has(v)).length;
+-   const checkLabel=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=count===views.length;check.indeterminate=count>0&&count<views.length;check.disabled=busy||!admin;check.dataset.menuVisibility=key;check.setAttribute("aria-label",topLabel(key)+" anzeigen");
++   const checkLabel=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=count===views.length;check.indeterminate=count>0&&count<views.length;check.disabled=busy;check.dataset.menuVisibility=key;check.setAttribute("aria-label",topLabel(key)+" anzeigen");
+    check.onchange=()=>toggle(views,check.checked,'[data-menu-visibility="'+key+'"]');
+-   checkLabel.append(check,document.createTextNode(admin?(check.indeterminate?"Teilweise":"Anzeigen"):"Sichtbar · Rolle"));
++   checkLabel.append(check,document.createTextNode(check.indeterminate?"Teilweise":"Anzeigen"));
+    row.classList.toggle("tp-menu-row-hidden",count===0);
+    const controls=document.createElement("div");controls.className="tp-menu-move";
+    for(const [dir,symbol,word] of [[-1,"↑","nach oben"],[1,"↓","nach unten"]]){
+@@ -110,7 +110,7 @@ export function createMenuEditor({document,db,userId,isAdmin,onSaved,onError}){
+    row.ondragover=e=>{if(!busy)e.preventDefault();};
+    row.ondrop=e=>{e.preventDefault();if(busy)return;const from=e.dataTransfer.getData("text/plain");const visible=topMenu(draft,isAdmin());if(from===key||!visible.includes(from))return;const order=visible.filter(k=>k!==from);const rect=row.getBoundingClientRect();order.splice(order.indexOf(key)+(e.clientY>rect.top+rect.height/2?1:0),0,from);draft=orderedGroups(draft,order);draw();};
+    row.append(label,checkLabel,controls);
+-   if(admin&&menuGroups[key]){
++   if(menuGroups[key]){
+     const children=document.createElement("div");children.className="tp-menu-children";
+     for(const view of views){
+      const child=document.createElement("label"),input=document.createElement("input");
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 2060474..94ca5e2 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.49";
++const CACHE=CACHE_PREFIX+"v2.2.50";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
+index 2d2127b..321703b 100644
+--- a/cloud/public/tickets.js
++++ b/cloud/public/tickets.js
+@@ -83,7 +83,7 @@ export function countActiveTickets(tickets,candidates,uid,category){
+  return filterTickets(tickets,candidates,uid,category).filter(t=>t.status==="open"||t.status==="accepted").length;
+ }
+ export const ticketCategories=[["all","All Tickets"],["open","Open Tickets"],["my","My Tickets"]];
+-export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,ticketOrder=()=>[],customizeOrder=()=>{},openDevice=()=>{},uploadConfig=null,openExistingFromMail=()=>{}}){
++export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,ticketOrder=()=>[],customizeOrder=()=>{},openDevice=()=>{},uploadConfig=null,openExistingFromMail=()=>{},canOpenMailDraft=()=>false}){
+  let data=null,tab="all",firm="",status="open",search="",sort="newest",busy=false,epoch=0,focusId="",polling=false,menuVisible=false,stats={days:"30",company:"",scope:"mine"};
+  let preferences=new Map(),prefsReady=false,prefsSaving=false,prefsGeneration=0,restorePending=true;
+  let checkSave=null,clipboardDraft=null,attachmentPreview=null,mediaGeneration=0;
+@@ -397,10 +397,10 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+  }
+  async function openMailDraft(mail,onAdopt){
+   const u=uid(),el=root();
+-  if(!u||!isAdmin()||el?.dataset.mode!=="mail-inbox"||hasOpenDialog()||busy)return;
++  if(!u||!canOpenMailDraft()||el?.dataset.mode!=="mail-inbox"||hasOpenDialog()||busy)return;
+   // Refresh only the data used by the shared ticket editor.
+   await read();
+-  if(uid()===u&&isAdmin()&&root()===el&&!hasOpenDialog())createDraft(mail,onAdopt);
++  if(uid()===u&&canOpenMailDraft()&&root()===el&&!hasOpenDialog())createDraft(mail,onAdopt);
+  }
+  function action(a,id,b){
+   if(hasOpenDialog()||busy)return;
+diff --git a/cloud/tests/management-menu-browser.mjs b/cloud/tests/management-menu-browser.mjs
+index 0dea4b1..8f434f9 100644
+--- a/cloud/tests/management-menu-browser.mjs
++++ b/cloud/tests/management-menu-browser.mjs
+@@ -12,7 +12,7 @@ const html=readFileSync(resolve(root,"index.html"),"utf8");
+ const doc=new JSDOM(html).window.document;
+ const css=[...doc.querySelectorAll('link[rel="stylesheet"]')].map(e=>'<link rel="stylesheet" href="'+e.getAttribute("href")+'">').join("");
+ const fixture='<html><head><meta name="viewport" content="width=device-width,initial-scale=1">'+css+'</head><body class="vice-city-theme"><div id="app" class="app-shell"><aside class="sidebar">'+doc.getElementById("nav").outerHTML+'<div class="side-bottom">'+doc.querySelector(".side-bottom > [data-menu-customize]").outerHTML+'</div></aside><main><h1>RHTFLOW</h1></main>'+doc.querySelector(".bottom-nav").outerHTML+doc.getElementById("tp-mobile-menu-groups").outerHTML+'</div>'+doc.getElementById("tp-menu-dialog").outerHTML+'<script type="module" src="/fixture.js"></script></body></html>';
+-const js='import {applyMenu,bindMenuGroups,allowedMenu,createMenuEditor,normalizeMenu} from "/'+prefix+'menu-preferences.js";let admin=false,view="dashboard",prefs=normalizeMenu(),persisted=null;const db={from(){return{upsert(v){persisted=structuredClone(v);return this},select(){return this},async single(){return{data:persisted}}}}};const editor=createMenuEditor({document,db,userId:()=>"ci",isAdmin:()=>admin,onSaved:p=>{prefs=p;applyMenu(document,prefs,admin,view);window.saved=structuredClone(p)},onError:e=>{throw e}});window.setRole=value=>{admin=value;if(!allowedMenu(view,admin))view="dashboard";applyMenu(document,prefs,admin,view)};bindMenuGroups(document);for(const b of document.querySelectorAll("[data-view]"))b.addEventListener("click",()=>{if(allowedMenu(b.dataset.view,admin)){view=b.dataset.view;applyMenu(document,prefs,admin,view)}});for(const b of document.querySelectorAll("[data-menu-customize]"))b.addEventListener("click",()=>editor.open(prefs));window.setRole(false);window.ready=true;';
++const js='import {applyMenu,bindMenuGroups,allowedMenu,createMenuEditor,normalizeMenu} from "/'+prefix+'menu-preferences.js";if(location.search.includes("mail=1"))window.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://cpycfxolqpidfjbhhsmr.supabase.co"};let admin=false,view="dashboard",prefs=normalizeMenu(),persisted=null;const db={from(){return{upsert(v){persisted=structuredClone(v);return this},select(){return this},async single(){return{data:persisted}}}}};const editor=createMenuEditor({document,db,userId:()=>"ci",isAdmin:()=>admin,onSaved:p=>{prefs=p;applyMenu(document,prefs,admin,view);window.saved=structuredClone(p)},onError:e=>{throw e}});window.setRole=value=>{admin=value;if(!allowedMenu(view,admin))view="dashboard";applyMenu(document,prefs,admin,view)};bindMenuGroups(document);for(const b of document.querySelectorAll("[data-view]"))b.addEventListener("click",()=>{if(allowedMenu(b.dataset.view,admin)){view=b.dataset.view;applyMenu(document,prefs,admin,view)}});for(const b of document.querySelectorAll("[data-menu-customize]"))b.addEventListener("click",()=>editor.open(prefs));window.setRole(false);window.ready=true;';
+ const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
+ const server=createServer((req,res)=>{
+  const url=new URL(req.url,"http://localhost");
+@@ -25,10 +25,10 @@ const server=createServer((req,res)=>{
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ let browser;
+ try{
+- browser=await chromium.launch();
++ browser=await chromium.launch(process.env.RHT_CHROMIUM_PATH?{executablePath:process.env.RHT_CHROMIUM_PATH,args:["--no-sandbox"]}:{});
+  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+   const mobile=viewport.width<680,page=await browser.newPage({viewport});
+-  await page.goto("http://127.0.0.1:"+server.address().port);await page.waitForFunction(()=>window.ready);
++  const testMode=process.env.RHTFLOW_TEST_BUILD==="1";await page.goto("http://127.0.0.1:"+server.address().port+(testMode?"?mail=1":""));await page.waitForFunction(()=>window.ready);
+   const group=page.locator((mobile?".bottom-nav":"#nav")+' [data-menu-group="management"]');
+   const panel=page.locator("#tp-management-"+(mobile?"mobile":"desktop"));
+   assert.equal(await group.isVisible(),false);assert.equal(await panel.isVisible(),false);
+@@ -76,14 +76,25 @@ try{
+   for(const key of menuKeys)await toggle('[data-menu-visibility="'+key+'"]',false);
+   await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
+   assert.equal(await page.locator(root+' > button[data-view]:not([hidden]),'+root+' > button[data-menu-group]:not([hidden])').count(),0);
+-  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),14);
++  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),testMode?15:14);
+   assert.ok(await customize.isVisible());await customize.click();
+   await page.locator("#tp-menu-reset").click();await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
+   assert.deepEqual(await page.evaluate(()=>window.saved.hidden_items),[]);
+   await page.evaluate(()=>window.setRole(false));
+-  await customize.click();assert.equal(await page.locator('[data-menu-visibility="tickets"]').isDisabled(),true);
++  await customize.click();assert.equal(await page.locator('[data-menu-visibility="tickets"]').isDisabled(),false);
+   assert.equal(await page.locator('[data-menu-visibility="management"]').count(),0);
+-  await page.locator("#tp-menu-cancel").click();
++  const memberEntry=testMode?"mailinbox":"tickets";
++  const memberButton=page.locator(root+' > [data-view="'+memberEntry+'"]');
++  await toggle('[data-menu-visibility="'+memberEntry+'"]',false);
++  await toggle('[data-menu-child="notes"]',false);
++  await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
++  assert.equal(await memberButton.isVisible(),false);
++  assert.ok(await customize.isVisible());
++  await customize.click();
++  await toggle('[data-menu-visibility="'+memberEntry+'"]',true);
++  await toggle('[data-menu-child="notes"]',true);
++  await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
++  assert.equal(await memberButton.isVisible(),true);
+   await page.close();
+  }
+  console.log("Chromium desktop/mobile: Verwaltung expansion, page selection, role revocation, actual admin menu visibility controls, mock save, restore and role filtering passed");
+diff --git a/cloud/tests/menu-preferences-smoke.mjs b/cloud/tests/menu-preferences-smoke.mjs
+index 21bafb8..7ce0cb9 100644
+--- a/cloud/tests/menu-preferences-smoke.mjs
++++ b/cloud/tests/menu-preferences-smoke.mjs
+@@ -11,14 +11,14 @@ assert.equal(doc.querySelector("#nav").firstElementChild.dataset.view,"tickets")
+ assert.equal(doc.getElementById("tp-ticket-subnav").hidden,false);
+ assert.equal(doc.querySelector('#tp-mobile-menu-groups [data-view="settings"]').hidden,true);
+ assert.equal(doc.querySelector('.bottom-nav [data-menu-customize]').hidden,false);
+-applyMenu(doc,{hidden_items:["tickets"]},false,"tickets");assert.equal(doc.getElementById("tp-ticket-subnav").hidden,false);
++applyMenu(doc,{hidden_items:["tickets"]},false,"tickets");assert.equal(doc.getElementById("tp-ticket-subnav").hidden,true);
+ applyMenu(doc,{},false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="settings"]').hidden,true);assert.equal(doc.querySelector('#nav [data-view="admin"]').hidden,true);
+ const dialog=doc.getElementById("tp-menu-dialog");dialog.showModal=()=>dialog.setAttribute("open","");dialog.close=()=>dialog.removeAttribute("open");
+ let saved=null,uid="u",persisted=null;
+ const db={from(t){assert.equal(t,"tp_menu_preferences");return {upsert(v){assert.equal(v.owner_id,uid);persisted=v;return this;},select(){return this;},async single(){return {data:persisted}}}}};
+ const editor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>false,onSaved:p=>saved=p,onError:e=>{throw e}});
+ editor.open({});assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,8);
+-assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);assert.equal(doc.querySelector('[data-menu-key="management"]'),null);assert.equal(doc.querySelector('[data-menu-key="space"] input').disabled,true);
++assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);assert.equal(doc.querySelector('[data-menu-key="management"]'),null);assert.equal(doc.querySelector('[data-menu-key="space"] input').disabled,false);
+ doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
+ assert.deepEqual(saved.hidden_items,[]);assert.ok(saved.menu_order.indexOf("tasks")<saved.menu_order.indexOf("tickets"));assert.equal(saved.menu_order.indexOf("notes"),saved.menu_order.indexOf("tasks")+1);
+ editor.open(saved);doc.getElementById("tp-menu-reset").onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});assert.deepEqual(saved,normalizeMenu());
+@@ -121,15 +121,30 @@ applyMenu(doc,{hidden_items:normalizeMenu().menu_order},true,"dashboard");
+ for(const root of ["#nav",".bottom-nav"]){assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,0);assert.equal(doc.querySelector((root==="#nav"?".side-bottom":root)+" > [data-menu-customize]").hidden,false);}
+ adminEditor.open(saved);doc.getElementById("tp-menu-reset").click();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});assert.deepEqual(saved.hidden_items,[]);
+ applyMenu(doc,saved,true,"dashboard");assert.equal(visibleMenu(saved,true).length,14);
+-applyMenu(doc,savedHidden,false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="tickets"]').hidden,false);assert.equal(doc.querySelector('#nav [data-menu-group="management"]').hidden,true);
++applyMenu(doc,savedHidden,false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="tickets"]').hidden,true);assert.equal(doc.querySelector('#nav [data-menu-group="management"]').hidden,true);
+ console.log("Admin personal menu: main and child visibility, partial groups, persisted preferences, recovery when all hidden, reset, unchanged role authorization and member menu passed");
+ 
+ // The pilot is visible only to TEST admins, regardless of UI preference.
+ assert.equal(allowedMenu("mailinbox",true),false);
+ globalThis.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://cpycfxolqpidfjbhhsmr.supabase.co"};
+-assert.equal(allowedMenu("mailinbox",false),false);
++assert.equal(allowedMenu("mailinbox",false),true);
+ assert.equal(allowedMenu("mailinbox",true),true);
+ assert.equal(visibleMenu({},true).length,15);
++const memberEditor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>false,onSaved:p=>saved=p,onError:e=>{throw e}});
++memberEditor.open({});
++setCheck('[data-menu-visibility="mailinbox"]',false);
++setCheck('[data-menu-child="notes"]',false);
++await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
++assert.deepEqual(new Set(saved.hidden_items),new Set(["mailinbox","notes"]));
++applyMenu(doc,saved,false,"dashboard");
++for(const selector of ['#nav [data-view="mailinbox"]','.bottom-nav [data-view="mailinbox"]','[data-group-panel] [data-view="notes"]'])assert.equal(doc.querySelector(selector).hidden,true);
++memberEditor.open(saved);
++setCheck('[data-menu-visibility="mailinbox"]',true);
++setCheck('[data-menu-child="notes"]',true);
++await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
++assert.deepEqual(saved.hidden_items,[]);
++assert.equal(allowedMenu("settings",false),false);
++
+ applyMenu(doc,{},true,"mailinbox");
+ for(const selector of ['#nav [data-view="mailinbox"]','.bottom-nav [data-view="mailinbox"]'])assert.equal(doc.querySelector(selector).hidden,false);
+ globalThis.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://wrong.example"};
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index 5afd788..e71753e 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -48,7 +48,7 @@ const db={functions:{async invoke(name){window.calls.push({fn:name});return {dat
+  if(fn==="tp_add_ticket_comment"){fixture.tp_ticket_events.push({id:2,ticket_id:row.id,kind:"comment",actor_id:"u",created_at:"2026-12-02T10:00:00Z",message:args.p_message});return {data:2};}
+  throw Error("Unexpected RPC "+fn);
+  }};
+-const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>!!document.getElementById("tp-exchange-inbox"),notice(){},fail:e=>window.errors.push(e.message)});
++const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>false,canOpenMailDraft:()=>!!document.getElementById("tp-exchange-inbox"),notice(){},fail:e=>window.errors.push(e.message)});
+ const inbox=createExchangeInbox({document,db,allowed:()=>true,openDraft:center.openMailDraft,notice(){}});
+ window.showInbox=async()=>{
+  document.getElementById("content").innerHTML=inbox.page()+center.page("mail-inbox");
