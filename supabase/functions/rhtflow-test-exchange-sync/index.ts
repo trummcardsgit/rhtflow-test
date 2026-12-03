@@ -18,20 +18,18 @@ Deno.serve(async req => {
   if (secret("SUPABASE_URL").replace(/\/$/,"") !== project) return response(503,{error:"Nur im Testsystem verfügbar"});
   if (!await matchSecret(req.headers.get("x-exchange-sync-key") ?? "",secret("EXCHANGE_SYNC_KEY"))) return response(401,{error:"Nicht autorisiert"});
   const tenant=secret("EXCHANGE_TENANT_ID"),client=secret("EXCHANGE_CLIENT_ID"),credential=secret("EXCHANGE_CLIENT_SECRET");
-  const mailbox=secret("EXCHANGE_TEST_MAILBOX").trim().toLowerCase(),folder=secret("EXCHANGE_TEST_FOLDER_ID").trim();
+  const mailbox=secret("EXCHANGE_TEST_MAILBOX").trim().toLowerCase(),folderName=secret("EXCHANGE_TEST_FOLDER_NAME").trim();
+  const validFolder=(value: string)=>/^[A-Za-z0-9_=+\/-]{8,1024}$/.test(value);
+  let folder=secret("EXCHANGE_TEST_FOLDER_ID").trim();
   const since=Date.parse(secret("EXCHANGE_IMPORT_FROM"));
   const serverKey=secret("SUPABASE_SERVICE_ROLE_KEY");
   if (secret("EXCHANGE_ENABLED")!=="true"||!guid.test(tenant)||!guid.test(client)||!credential||!serverKey||
-      !/^[^\s@]+@[^\s@]+$/.test(mailbox)||!/^[A-Za-z0-9_=+\/-]{8,1024}$/.test(folder)||!Number.isFinite(since)) {
+      !/^[^\s@]+@[^\s@]+$/.test(mailbox)||!(validFolder(folder)||(!folder&&folderName==="TESTSYSTEM"))||!Number.isFinite(since)) {
     return response(503,{error:"Testimport ist nicht eingerichtet"});
   }
-  // An explicit folder ID is required; no Inbox or all-mail fallback.
-  const source=mailbox+":"+folder,lease=crypto.randomUUID();
-  const base="/v1.0/users/"+encodeURIComponent(mailbox)+"/mailFolders/"+encodeURIComponent(folder)+"/messages";
-  const deltaBase=graph+base+"/delta";
-  const initial=new URL(deltaBase);
-  initial.searchParams.set("$select","id,subject,from,receivedDateTime,body");
-  const select=initial.toString();
+  const lease=crypto.randomUUID();
+  const account=graph+"/v1.0/users/"+encodeURIComponent(mailbox);
+  let source="",base="",select="";
   function safeCursor(raw: string): string {
     const u=new URL(raw);
     if(u.origin!==graph||u.username||u.password||u.hash||decodeURIComponent(u.pathname)!==decodeURIComponent(base+"/delta"))throw Error("Invalid Graph cursor");
@@ -44,9 +42,6 @@ Deno.serve(async req => {
   let locked=false,cursor:string|null=null,imported=0,retrySeconds=0,stage="Datenbank";
   const save=(rows:object[],next:string|null,release:boolean)=>rpc("tp_exchange_sync_page",{p_source:source,p_lease:lease,p_mailbox:mailbox,p_messages:rows,p_cursor:next,p_release:release});
   try{
-    const claim=await rpc("tp_exchange_sync_begin",{p_source:source,p_lease:lease});
-    if(!claim.locked)return response(200,{imported:0,busy:true});
-    locked=true;cursor=claim.cursor;
     stage="Microsoft-Anmeldung";
     const token=await fetch("https://login.microsoftonline.com/"+tenant+"/oauth2/v2.0/token",{method:"POST",body:new URLSearchParams({client_id:client,client_secret:credential,grant_type:"client_credentials",scope:graph+"/.default"}),signal:AbortSignal.timeout(8000),redirect:"error"});
     if(!token.ok)throw Error("Token request failed");
@@ -61,6 +56,33 @@ Deno.serve(async req => {
       }
       return r;
     }
+    if(!folder){
+      // Resolve the test folder by name, never read inbox messages or use the Inbox as a fallback.
+      stage="TESTSYSTEM-Ordner finden";
+      const paths=["/mailFolders","/mailFolders/inbox/childFolders"];
+      const matches=new Set<string>();
+      for(const path of paths){
+        const url=new URL(account+path);
+        url.searchParams.set("$select","id,displayName");
+        url.searchParams.set("$filter","displayName eq 'TESTSYSTEM'");
+        const r=await readGraph(url.href);
+        if(!r.ok)throw Error("Test folder lookup failed");
+        const data=await r.json();
+        if(!Array.isArray(data.value)||data["@odata.nextLink"])throw Error("Ambiguous test folder lookup");
+        for(const row of data.value){if(row.displayName===folderName&&typeof row.id==="string"&&validFolder(row.id))matches.add(row.id);}
+      }
+      if(matches.size!==1)throw Error("Test folder missing or ambiguous");
+      folder=[...matches][0];
+    }
+    source=mailbox+":"+folder;
+    base="/v1.0/users/"+encodeURIComponent(mailbox)+"/mailFolders/"+encodeURIComponent(folder)+"/messages";
+    const initial=new URL(graph+base+"/delta");
+    initial.searchParams.set("$select","id,subject,from,receivedDateTime,body");
+    select=initial.href;
+    stage="Datenbank";
+    const claim=await rpc("tp_exchange_sync_begin",{p_source:source,p_lease:lease});
+    if(!claim.locked)return response(200,{imported:0,busy:true});
+    locked=true;cursor=claim.cursor;
     const started=Date.now();
     for(let i=0;i<3;i++){
       stage="Exchange-Testordner";

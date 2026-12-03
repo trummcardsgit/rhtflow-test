@@ -4,7 +4,7 @@ Nur RHTFLOW TEST, nur aktive Administratoren mit den bestehenden Kontovoraussetz
 
 ## Microsoft 365 vorbereiten
 
-1. Einen separaten Testordner in einem freigegebenen Postfach anlegen und ausschließlich künstliche Beispielmails dort ablegen. Die Ordner-ID ist erforderlich; der Import fällt niemals auf den normalen Posteingang zurück.
+1. Einen separaten Testordner in einem freigegebenen Postfach anlegen und ausschließlich künstliche Beispielmails dort ablegen. Der Import kann einen eindeutig benannten Ordner „TESTSYSTEM“ auf oberster Ebene oder direkt unter dem Posteingang finden. Alternativ die exakte Ordner-ID hinterlegen. Es werden keine Nachrichten aus dem normalen Posteingang gelesen.
 2. Eine eigene Entra-App für TEST anlegen. Tenant-ID und Client-ID identifizieren die App. Durch einen Exchange-Administrator **Application Mail.Read** in **Exchange Application RBAC** ausschließlich für das genehmigte Postfach zuweisen. Keine mandantenweiten Mailrechte in Entra erteilen; diese wirken zusätzlich. Den erlaubten Zugriff auf das Testpostfach und den verweigerten Zugriff auf ein anderes Postfach prüfen. Exchange begrenzt auf das Postfach; der Importer zusätzlich auf die konfigurierte Ordner-ID.
 3. Das Client Secret direkt in den Secrets der Edge Functions des **Supabase-Testprojekts** speichern, nicht im Git-Repository, Chat, Frontend oder Produktionsprojekt.
 
@@ -17,7 +17,7 @@ Im Supabase-Testprojekt beim Edge-Dienst `rhtflow-test-exchange-sync`:
 | Secret / Einstellung | Zweck |
 | --- | --- |
 | `EXCHANGE_TENANT_ID`, `EXCHANGE_CLIENT_ID`, `EXCHANGE_CLIENT_SECRET` | Zugangsdaten der dedizierten TEST-App |
-| `EXCHANGE_TEST_MAILBOX`, `EXCHANGE_TEST_FOLDER_ID` | freigegebenes Postfach und fester Testordner |
+| `EXCHANGE_TEST_MAILBOX`, `EXCHANGE_TEST_FOLDER_NAME` | freigegebenes Postfach und genau `TESTSYSTEM` (alternativ `EXCHANGE_TEST_FOLDER_ID`) |
 | `EXCHANGE_IMPORT_FROM` | UTC-Startzeit als ISO-Datum; ältere E-Mails werden übersprungen |
 | `EXCHANGE_SYNC_KEY` | unabhängiger Zufallswert mit mindestens 32 Zeichen, nur für den Hintergrundaufruf |
 | `EXCHANGE_ENABLED` | erst nach Prüfung der Einstellungen auf `true` setzen |
