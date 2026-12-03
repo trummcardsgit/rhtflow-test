@@ -37,6 +37,9 @@ jobs:
       - name: Apply TEST Battle Pass terminology overlay
         working-directory: source
         run: git apply --check ../patches/2.2.45-battle-pass-badges.patch && git apply ../patches/2.2.45-battle-pass-badges.patch
+      - name: Apply TEST Exchange inbox overlay
+        working-directory: source
+        run: git apply --check ../patches/2.2.46-exchange-inbox.patch && git apply ../patches/2.2.46-exchange-inbox.patch
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -50,7 +53,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2245-app.js
+          node --check cloud/staging-preview/rht-v2246-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
