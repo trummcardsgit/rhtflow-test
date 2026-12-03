@@ -1,0 +1,182 @@
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 3085f0c..ffc556c 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.42";
++const CACHE=CACHE_PREFIX+"v2.2.43";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/public/tickets.css b/cloud/public/tickets.css
+index 51977d4..1656afd 100644
+--- a/cloud/public/tickets.css
++++ b/cloud/public/tickets.css
+@@ -448,3 +448,26 @@ dialog#editor #entry-form{
+ .tp-ticket-card .tp-device-links .tp-season-device-icon { color: var(--season-ui-accent, #ff92c8); }
+ .tp-ticket-card .tp-device-links [data-tp-action="device"] > span { min-width: 0; }
+ .tp-ticket-dialog .tp-attachment-file { align-items: center; }
++
++/* Compact ticket history between the form fields and the full-size editor. */
++.tp-ticket-heading-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
++.tp-recent-tickets{min-width:0;padding:10px 14px;border:1px solid var(--season-ui-border,#82688f);border-radius:11px;background:var(--season-ui-input,#211a33);color:var(--season-ui-text,#fff)}
++.tp-recent-tickets[hidden],.tp-recent-tickets [hidden]{display:none!important}
++.tp-recent-tickets h3{margin:0 0 6px;font-size:.95rem}
++.tp-recent-tickets p{margin:5px 0;font-size:.85rem}
++.tp-recent-tickets ol{margin:0;padding:0;list-style:none}
++.tp-recent-tickets li{display:grid;grid-template-columns:30px minmax(0,1fr) max-content;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--season-ui-border,#58496c)}
++.tp-recent-ticket-icon{display:grid;place-items:center;width:30px;height:29px;border:1px solid var(--season-ui-accent-a62,#a76d99);border-radius:7px;background:var(--season-ui-raised,#453152);color:var(--season-ui-accent,#ff92c8)}
++.tp-recent-ticket-copy,.tp-recent-ticket-meta{display:grid;min-width:0;line-height:1.35}
++.tp-recent-ticket-copy strong,.tp-recent-ticket-copy span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++.tp-recent-ticket-copy strong{font-size:.875rem}
++.tp-recent-ticket-copy span,.tp-recent-ticket-meta{font-size:.76rem;color:var(--season-ui-muted,#d0c4dd)}
++.tp-recent-ticket-meta{text-align:right}
++.tp-recent-tickets .tp-recent-ticket-toggle{min-height:32px;margin-top:5px;padding:4px 9px;border:1px solid var(--season-ui-accent-a62,#a76d99);border-radius:7px;background:var(--season-ui-raised,#453152);color:var(--season-ui-text,#fff);font-size:.78rem}
++@media(max-width:640px){
++ .tp-recent-tickets{padding:9px 10px}
++ .tp-recent-tickets li{grid-template-columns:24px minmax(0,1fr);column-gap:8px;row-gap:2px}
++ .tp-recent-ticket-icon{width:24px;height:25px;grid-row:span 2}
++ .tp-recent-ticket-meta{display:flex;flex-wrap:wrap;gap:5px;text-align:left}
++ .tp-recent-tickets .tp-recent-ticket-toggle{min-height:44px}
++}
+diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
+index 7b79556..e6b2b38 100644
+--- a/cloud/public/tickets.js
++++ b/cloud/public/tickets.js
+@@ -14,6 +14,32 @@ function commentTime(value){
+  if(!stamp||!Number.isFinite(stamp.getTime()))return '<span class="tp-ticket-comment-time">Zeitpunkt unbekannt</span>';
+  return '<time class="tp-ticket-comment-time" datetime="'+esc(stamp.toISOString())+'">'+esc(commentDate.format(stamp))+' Uhr</time>';
+ }
++// Preview only tickets the current user already received for the ticket center.
++function mountRecentCompanyTickets(form,tickets){
++ const select=form.elements.company,section=form.querySelector("[data-recent-company-tickets]");
++ if(!select||!section)return;
++ const list=section.querySelector("[data-recent-first]"),more=section.querySelector("[data-recent-more]"),toggle=section.querySelector("button"),empty=section.querySelector("[data-recent-empty]");
++ const setExpanded=open=>{more.hidden=!open;toggle.setAttribute("aria-expanded",String(open));toggle.textContent=open?"Weniger anzeigen":"＋ "+more.children.length+(more.children.length===1?" weiteres Ticket":" weitere Tickets");};
++ const row=t=>{
++  const plain=String(t.description??"").replace(/\[\[\/?[bius]\]\]/gi,"").replace(/^[ \t]*(?:[-•]\s+\[[ xX]\]|#{1,3}|[-•]|\d+\.)[ \t]+/gm,"").replace(/\s+/g," ").trim();
++  const excerpt=plain.length>160?plain.slice(0,157).trimEnd()+"…":plain;
++  const stamp=t.created_at?new Date(t.created_at):null;
++  const time=stamp&&Number.isFinite(stamp.getTime())?'<time datetime="'+esc(stamp.toISOString())+'">'+esc(commentDate.format(stamp))+'</time>':"";
++  return '<li><span class="tp-recent-ticket-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h7l4 4v12H5zM12 2v5h4M8 10h5m-5 3h5"/></svg></span><div class="tp-recent-ticket-copy"><strong>'+esc(t.title)+'</strong>'+(excerpt?'<span>'+esc(excerpt)+'</span>':"")+'</div><div class="tp-recent-ticket-meta"><span>#'+esc(t.id)+'</span>'+time+'</div></li>';
++ };
++ const render=()=>{
++  const id=select.value;
++  const newest=id?tickets.filter(t=>String(t.company_id)===id).sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0)||String(b.id).localeCompare(String(a.id),"de",{numeric:true})).slice(0,6):[];
++  list.innerHTML=newest.slice(0,3).map(row).join("");more.innerHTML=newest.slice(3).map(row).join("");
++  toggle.hidden=newest.length<=3;setExpanded(false);
++  empty.hidden=newest.length>0;
++  section.hidden=!id;
++ };
++ select.addEventListener("change",render);
++ toggle.addEventListener("click",()=>setExpanded(more.hidden));
++ render();
++}
++const recentCompanyTicketsMarkup='<section class="tp-recent-tickets" data-recent-company-tickets aria-labelledby="tp-recent-ticket-heading" hidden><h3 id="tp-recent-ticket-heading">Letzte Tickets dieser Firma</h3><p data-recent-empty role="status" hidden>Für diese Firma sind keine Tickets sichtbar.</p><ol data-recent-first></ol><ol id="tp-recent-ticket-more" start="4" data-recent-more hidden></ol><button type="button" class="tp-recent-ticket-toggle" aria-controls="tp-recent-ticket-more" aria-expanded="false" hidden></button></section>';
+ // Comments remain fully visible in each ticket. Only non-comment activity belongs to the collapsible history.
+ function fileButton(f){return '<button type="button" class="tp-file-chip" data-tp-action="open-file" data-file-path="'+esc(f.path)+'" title="Datei öffnen oder herunterladen"><span aria-hidden="true">'+attachmentIcon(f.filename)+'</span><span>'+esc(f.filename)+'<small>'+attachmentSize(f.bytes)+'</small></span></button>';}
+ function removalFields(files){return files.length?'<fieldset><legend>Vorhandene Anhänge</legend>'+files.map(f=>'<label class="tp-ticket-check"><input type="checkbox" name="remove_paths" value="'+esc(f.path)+'"> '+attachmentIcon(f.filename)+' '+esc(f.filename)+' · '+attachmentSize(f.bytes)+' – entfernen</label>').join("")+'</fieldset>':"";}
+@@ -292,9 +318,11 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+   catch(e){if(uid()===u){fail(e);if(fn==="tp_respond_ticket")await read().catch(error)}}
+   finally{if(uid()===u){busy=false;if(button)button.disabled=false;if(cancel)cancel.disabled=false}}
+  }
+- function dialog(title,body,submit,initialDevices=[]){
++ function dialog(title,body,submit,initialDevices=[],compactHeader=false){
+   const d=document.getElementById("tp-ticket-dialog");if(!d||d.open||busy)return;
+-  d.innerHTML='<form id="tp-ticket-local-form"><h2>'+esc(title)+'</h2>'+body+'<div class="tp-ticket-actions"><button type="button" id="tp-ticket-cancel">Abbrechen</button><button type="submit" class="primary">Speichern</button></div></form>';
++  d.innerHTML='<form id="tp-ticket-local-form"><h2 id="tp-ticket-dialog-heading"'+(compactHeader?' class="tp-ticket-heading-sr"':"")+'>'+esc(title)+'</h2>'+body+'<div class="tp-ticket-actions"><button type="button" id="tp-ticket-cancel">Abbrechen</button><button type="submit" class="primary">Speichern</button></div></form>';
++  d.setAttribute("aria-labelledby","tp-ticket-dialog-heading");
++  d.addEventListener("close",()=>d.removeAttribute("aria-labelledby"),{once:true});
+   d.classList.toggle("tp-ticket-dialog-wide",!!d.querySelector("[data-ticket-editor]"));
+   // Escape must not silently discard a form; the explicit Cancel button remains available.
+   d.oncancel=e=>e.preventDefault();
+@@ -304,6 +332,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+   form.onsubmit=e=>{e.preventDefault();e.stopPropagation();if(busy)return;if(clipboardDraft?.pending){notice("Die Bilder werden noch geprüft.");return;}if(![...form.querySelectorAll("[data-ticket-editor]")].every(syncTicketEditor))return;const values=new FormData(form);for(const file of clipboardDraft?.files()||[])values.append("attachments",file,file.name);submit(values,form.querySelector('[type="submit"]'))};
+   d.querySelectorAll("[data-ticket-editor]").forEach(mountTicketEditor);
+   mountDevicePicker(form,data?.devices||[],initialDevices);
++  if(compactHeader)mountRecentCompanyTickets(form,data?.tickets||[]);
+   const recurring=d.querySelector("[name=recurring]"),cycle=d.querySelector("[name=cycle]"),cycleField=d.querySelector("[data-recurring-cycle]"),staff=d.querySelector("[data-recurring-staff]");
+   if(recurring&&cycle&&cycleField&&staff){const sync=()=>{cycleField.hidden=!recurring.checked;cycle.disabled=!recurring.checked;staff.hidden=recurring.checked;staff.disabled=recurring.checked;};recurring.addEventListener("change",sync);sync();}
+   d.showModal();
+@@ -393,7 +422,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+   if(a==="accept"||a==="decline"){call("tp_respond_ticket",{p_ticket:id,p_accept:a==="accept"},b);return}
+   if(a==="create"){
+    if(!data.companies.length||!data.members.some(m=>m.active)){notice("Zuerst müssen Firmen und Mitarbeiter eingerichtet werden.");return}
+-   dialog("Neues Ticket",'<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200"></label><label>Firma<select name="company" required>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+'</div>'+ticketEditorMarkup("description","Problembeschreibung")+'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div><fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+devicePickerMarkup()+attachmentPicker,createWithAttachments);
++   dialog("Neues Ticket",'<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200"></label><label>Firma<select name="company" required><option value="">Firma auswählen</option>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+'</div>'+recentCompanyTicketsMarkup+ticketEditorMarkup("description","Problembeschreibung")+'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div><fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+devicePickerMarkup()+attachmentPicker,createWithAttachments,[],true);
+   }else if(a==="close"){
+    const t=data?.tickets.find(x=>String(x.id)===String(id));
+    if(!t||t.status!=="accepted"||!(t.assignee_id===uid()||isAdmin()))return;
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index 7838cd2..18c49ae 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -44,6 +44,10 @@ const center=createTicketCenter({db,userId:()=>"u",isAdmin:()=>false,notice(){},
+ const mount=async()=>{document.getElementById("content").innerHTML=center.page();await center.open()};
+ window.reopen=async()=>{center.reset();center.setMenuVisible(true);await mount()};
+ window.theme=palette=>applySeasonDesign(document,palette?{name:"Browser regression",assets:{},palette}:null,"tickets");
++window.seedRecent=async()=>{
++ for(const n of [2,6,1,7,5,3,4])fixture.tp_tickets.push({id:10+n,title:"Historie "+n,description:n===7?"[[b]]Vorschau[[/b]] <img src=x onerror=alert(1)>":"Kurze Beschreibung",priority:"normal",created_at:"2026-11-"+String(10+n)+"T08:00:00Z",status:n===7?"closed":"open",creator_id:"u",company_id:"b",work_category:"IT"});
++ await center.open();
++};
+ await mount();window.ready=true;`.replaceAll("PREFIX",prefix);
+ const types={".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".avif":"image/avif",".woff2":"font/woff2"};
+ const server=createServer((req,res)=>{
+@@ -145,7 +149,14 @@ try{
+   await dialog.locator("#tp-ticket-cancel").click();
+   assert.equal(await page.evaluate(()=>window.uploads.length),0);
+   assert.equal(await page.evaluate(async url=>{try{await fetch(url);return true;}catch{return false;}},cancelledUrl),false,"Cancelled image URL is revoked");
++  await page.evaluate(()=>window.seedRecent());
+   await page.locator('[data-tp-action="create"]').click();await checkGeometry();
++  assert.equal(await dialog.getAttribute("aria-labelledby"),"tp-ticket-dialog-heading");
++  assert.equal(await dialog.locator("h2").evaluate(el=>el.offsetHeight),1,"New ticket heading takes no visible form space");
++  const history=dialog.locator("[data-recent-company-tickets]");
++  assert.equal(await history.isVisible(),false,"No history before picking a company");
++  assert.equal(await dialog.locator('[name="company"]').inputValue(),"");
++  const editorBounds=await dialog.locator(".tp-rich-surface").boundingBox();
+   const columns=await dialog.locator(".tp-ticket-form-meta").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length);
+   assert.equal(columns,viewport.width<=640?1:2);
+   // Real create form retains title, firm, priority, category, recurring options, editor, staff and attachments.
+@@ -160,6 +171,31 @@ try{
+   await company.click();await company.fill("muller inns");
+   await company.press("ArrowDown");await company.press("Enter");
+   assert.equal(await company.inputValue(),"Müller Innsbruck");
++  const historyTitles=()=>history.locator("li:visible strong").allTextContents();
++  assert.deepEqual(await historyTitles(),["Historie 7","Historie 6","Historie 5"],"Newest three by date, including closed tickets");
++  assert.equal(await history.locator("li:visible time").count(),3);
++  assert.match(await history.locator("li").first().textContent(),/Vorschau <img/);
++  assert.equal(await history.locator("img,script").count(),0);
++  const expanded=history.getByRole("button",{name:/3 weitere Tickets/});
++  await expanded.click();
++  assert.deepEqual(await historyTitles(),["Historie 7","Historie 6","Historie 5","Historie 4","Historie 3","Historie 2"]);
++  assert.equal(await expanded.count(),0);
++  const less=history.getByRole("button",{name:"Weniger anzeigen"});
++  assert.equal(await less.getAttribute("aria-expanded"),"true");
++  await less.click();assert.equal((await historyTitles()).length,3);
++  await expanded.click();
++  const selectFirm=async(q)=>{await company.click();await company.fill(q);await company.press("Enter");};
++  await selectFirm("zentrale 18");
++  assert.equal(await history.getByRole("status").isVisible(),true);
++  assert.equal(await history.getByRole("button").count(),0);
++  await selectFirm("hippach");assert.equal((await historyTitles()).length,3);
++  assert.equal(await history.getByRole("button",{name:/1 weiteres Ticket/}).count(),1);
++  await selectFirm("muller inns");
++  assert.equal((await historyTitles()).length,3,"Company change resets expansion");
++  assert.equal(await dialog.locator('[name="title"]').inputValue(),"Erstellt im Browser");
++  const currentBounds=await dialog.locator(".tp-rich-surface").boundingBox();
++  assert.equal(currentBounds.width,editorBounds.width,"History must not narrow the editor");
++  assert.equal(currentBounds.height,editorBounds.height,"History must not shrink the editor");
+   assert.equal(await dialog.locator('[name="company"]').inputValue(),"b");
+   await dialog.locator('[name="priority"]').selectOption("high");
+   await dialog.locator('[name="work_category"]').selectOption("IT");
+@@ -250,7 +286,7 @@ try{
+   assert.equal(await latest.locator("img,script").count(),0);
+   assert.match(await latest.textContent(),/<script>alert\(1\)<\/script>/);
+   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
+-  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments and anchored company search passed");
++  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments anchored company search and expandable 3+3 ticket history passed");
+   await page.close();
+  }
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
