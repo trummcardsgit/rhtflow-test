@@ -1,0 +1,349 @@
+diff --git a/cloud/public/company-search.js b/cloud/public/company-search.js
+index a172861..7e433c2 100644
+--- a/cloud/public/company-search.js
++++ b/cloud/public/company-search.js
+@@ -1,31 +1,81 @@
+-// Keep the original select as the only submitted value and source of permitted companies.
+-const selector='select#entry-company,select#task-company-filter,select#tp-project-company,select#tp-project-company-choice,select#tp-ticket-firm,select#tp21-company,select[name="company"]';
++// The native select remains the source of permitted companies and the submitted value.
++const selector='select#entry-company,select#task-company-filter,select#tp-project-company,select#tp-project-company-choice,select#tp-ticket-firm,select#tp21-company,select[name="company"],select[name="company_id"],select[data-device-filter="firm"]';
+ const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("de").trim();
+ export function matchingCompanies(options,query=""){
+  const words=normalize(query).split(/\s+/).filter(Boolean);
+  return Array.from(options).filter(o=>!o.disabled&&!o.hidden&&words.every(w=>normalize(o.text).includes(w)))
+-  .sort((a,b)=>a.value===""?-1:b.value===""?1:a.text.localeCompare(b.text,"de",{numeric:true,sensitivity:"base"}));
++  .sort((a,b)=>a.value===b.value?0:a.value===""?-1:b.value===""?1:a.text.localeCompare(b.text,"de",{numeric:true,sensitivity:"base"}));
+ }
+ export function installCompanySearch(doc){
+- const mounted=new WeakMap();let sequence=0;
++ const win=doc.defaultView,viewport=win.visualViewport,mounted=new WeakMap();let sequence=0,current=null;
+  function mount(select){
+   if(mounted.has(select))return mounted.get(select);
+-  const win=doc.defaultView,box=doc.createElement("span"),input=doc.createElement("input"),list=doc.createElement("span"),feedback=doc.createElement("span");
+-  box.className="tp-company-search";input.type="search";input.className="tp-company-search-input";input.autocomplete="off";input.placeholder="Firma suchen …";input.setAttribute("aria-label",select.getAttribute("aria-label")||"Firma suchen");input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-expanded","false");
+-  list.className="tp-company-search-results";list.id="tp-company-results-"+(++sequence);list.setAttribute("role","listbox");list.hidden=true;input.setAttribute("aria-controls",list.id);
+-  feedback.className="tp-company-search-feedback";feedback.setAttribute("aria-live","polite");feedback.hidden=true;
+-  box.append(input,list,feedback);select.before(box);select.classList.add("tp-company-native");select.tabIndex=-1;
+-  let opened=false,results=[],active=-1;
++  const box=doc.createElement("span"),input=doc.createElement("input"),popup=doc.createElement("span"),list=doc.createElement("span"),feedback=doc.createElement("span");
++  box.className="tp-company-search";input.type="text";input.enterKeyHint="search";input.className="tp-company-search-input";input.autocomplete="off";input.placeholder="Firma suchen …";input.setAttribute("aria-label",select.getAttribute("aria-label")||"Firma suchen");input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-expanded","false");
++  popup.className="tp-company-search-popup";popup.hidden=true;
++  // The top layer keeps the menu above scrollable forms and modal dialogs.
++  const topLayer=typeof popup.showPopover==="function";if(topLayer)popup.popover="manual";
++  list.className="tp-company-search-results";list.id="tp-company-results-"+(++sequence);list.setAttribute("role","listbox");input.setAttribute("aria-controls",list.id);
++  feedback.className="tp-company-search-feedback";feedback.setAttribute("role","status");feedback.hidden=true;
++  popup.append(list,feedback);box.append(input,popup);select.before(box);const hadFocus=doc.activeElement===select;
++  select.classList.add("tp-company-native");select.tabIndex=-1;
++  let opened=false,results=[],active=-1,restoringFocus=false;
+   const selected=()=>select.selectedOptions[0]?.text||"";
+-  function sync(){if(input.disabled!==select.disabled)input.disabled=select.disabled;if(!opened)input.value=selected();}
+-  function highlight(index){active=index;[...list.children].forEach((el,i)=>{el.classList.toggle("tp-company-active",i===active);el.setAttribute("aria-selected",String(i===active));});if(active>=0){input.setAttribute("aria-activedescendant",list.children[active].id);list.children[active].scrollIntoView?.({block:"nearest"});}else input.removeAttribute("aria-activedescendant");}
+-  function close(){opened=false;list.hidden=true;feedback.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");input.value=selected();active=-1;}
+-  function show(query=""){opened=true;input.setAttribute("aria-expanded","true");results=matchingCompanies(select.options,query);list.replaceChildren();active=-1;input.removeAttribute("aria-activedescendant");
+-   results.forEach((o,i)=>{const item=doc.createElement("span");item.className="tp-company-result";item.id=list.id+"-"+i;item.setAttribute("role","option");item.setAttribute("aria-selected","false");item.textContent=o.text;item.addEventListener("pointerdown",e=>e.preventDefault());item.addEventListener("click",()=>choose(o));list.append(item);});
+-   list.hidden=!results.length;feedback.hidden=false;feedback.textContent=results.length?results.length+" Treffer":"Keine passende Firma gefunden.";
++  function sync(){
++   if(input.disabled!==select.disabled){input.disabled=select.disabled;if(input.disabled&&opened)close();}
++   if(!opened)input.value=selected();
+   }
+-  function choose(option){if(!option||option.disabled||!Array.from(select.options).includes(option))return;const previous=select.value;select.value=option.value;close();if(previous!==select.value){select.dispatchEvent(new win.Event("input",{bubbles:true}));select.dispatchEvent(new win.Event("change",{bubbles:true}));}}
+-  input.addEventListener("focus",()=>{show();input.select();});
++  function position(){
++   if(!opened)return;
++   if(!box.isConnected){close();return;}
++   const r=input.getBoundingClientRect();
++   // Non-layout environments such as the DOM smoke tests have no anchor rectangle.
++   if(!r.width||!r.height){if(input.getClientRects().length===0&&doc.documentElement.clientWidth)close();return;}
++   const margin=6,gap=4,x=viewport?.offsetLeft||0,y=viewport?.offsetTop||0;
++   const vw=viewport?.width||doc.documentElement.clientWidth,vh=viewport?.height||win.innerHeight;
++   if(r.bottom<y||r.top>y+vh||r.right<x||r.left>x+vw){close();return;}
++   const below=y+vh-margin-r.bottom-gap,above=r.top-y-margin-gap;
++   const width=Math.max(1,Math.min(r.width,vw-2*margin));
++   popup.style.width=width+"px";
++   const naturalHeight=popup.scrollHeight+2;
++   const desired=Math.min(260,Math.max(120,Math.floor(vh*.42)),naturalHeight);
++   const upward=below<desired&&above>below;
++   const height=Math.max(0,Math.floor(upward?above:below));
++   if(!height){close();return;}
++   popup.style.left=Math.max(x+margin,Math.min(r.left,x+vw-margin-width))+"px";
++   popup.style.maxHeight=Math.min(260,Math.max(120,Math.floor(vh*.42)),height)+"px";
++   popup.style.top=(upward?r.top-gap-popup.offsetHeight:r.bottom+gap)+"px";
++  }
++  function highlight(index){active=index;[...list.children].forEach((el,i)=>{el.classList.toggle("tp-company-active",i===active);el.setAttribute("aria-selected",String(i===active));});
++   if(active<0){input.removeAttribute("aria-activedescendant");return;}
++   const item=list.children[active];input.setAttribute("aria-activedescendant",item.id);
++   // Scroll only the popup, not the underlying form or page.
++   const itemRect=item.getBoundingClientRect(),popupRect=popup.getBoundingClientRect();
++   if(itemRect.bottom>popupRect.bottom-4)popup.scrollTop+=itemRect.bottom-popupRect.bottom+4;
++   if(itemRect.top<popupRect.top+4)popup.scrollTop+=itemRect.top-popupRect.top-4;
++  }
++  function close(){
++   opened=false;if(current===controller)current=null;
++   if(topLayer&&popup.matches(":popover-open"))popup.hidePopover();
++   popup.hidden=true;feedback.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");input.value=selected();active=-1;
++  }
++  function show(query="",error=""){
++   if(input.disabled)return;
++   if(current&&current!==controller)current.close();
++   current=controller;opened=true;input.setAttribute("aria-expanded","true");
++   if(!error)input.removeAttribute("aria-invalid");
++   results=matchingCompanies(select.options,query);list.replaceChildren();active=-1;input.removeAttribute("aria-activedescendant");
++   results.forEach((o,i)=>{const item=doc.createElement("span");item.className="tp-company-result";item.id=list.id+"-"+i;item.setAttribute("role","option");item.setAttribute("aria-selected","false");item.textContent=o.text;item.addEventListener("pointerdown",e=>e.preventDefault());item.addEventListener("click",e=>{e.preventDefault();choose(o);});list.append(item);});
++   list.hidden=!results.length;feedback.hidden=Boolean(results.length&&!error);feedback.textContent=error||(results.length?"":"Keine passende Firma gefunden.");
++   popup.hidden=false;if(topLayer&&!popup.matches(":popover-open"))popup.showPopover();
++   popup.scrollTop=0;position();
++  }
++  function choose(option){
++   if(!option||option.disabled||!Array.from(select.options).includes(option))return;
++   const previous=select.value;select.value=option.value;close();input.removeAttribute("aria-invalid");
++   if(previous!==select.value){select.dispatchEvent(new win.Event("input",{bubbles:true}));select.dispatchEvent(new win.Event("change",{bubbles:true}));}
++  }
++  input.addEventListener("focus",()=>{if(!restoringFocus){show();input.select();}});
+   input.addEventListener("click",()=>{if(!opened){show();input.select();}});
+   input.addEventListener("input",()=>show(input.value));
+   input.addEventListener("keydown",e=>{
+@@ -35,11 +85,18 @@ export function installCompanySearch(doc){
+   });
+   box.addEventListener("focusout",e=>{if(!box.contains(e.relatedTarget))close();});
+   select.addEventListener("change",()=>{close();sync();});
+-  select.addEventListener("invalid",e=>{e.preventDefault();input.focus();feedback.hidden=false;feedback.textContent="Bitte eine Firma auswählen.";});
+-  const controller={sync};mounted.set(select,controller);sync();if(doc.activeElement===select)input.focus();return controller;
++  select.addEventListener("invalid",e=>{e.preventDefault();input.focus();input.setAttribute("aria-invalid","true");show("","Bitte eine Firma auswählen.");});
++  const controller={box,close,position,sync};mounted.set(select,controller);sync();
++  if(hadFocus){restoringFocus=true;input.focus({preventScroll:true});restoringFocus=false;}
++  return controller;
+  }
+- function refresh(){doc.querySelectorAll(selector).forEach(s=>mount(s).sync());}
+- const observer=new doc.defaultView.MutationObserver(refresh);
++ function outside(e){if(current&&!current.box.contains(e.target))current.close();}
++ function reposition(e){if(!current||e?.target?.nodeType&&current.box.contains(e.target))return;current.position();}
++ function refresh(){if(current&&(!current.box.isConnected||current.box.closest("dialog:not([open])")))current.close();doc.querySelectorAll(selector).forEach(s=>mount(s).sync());}
++ const observer=new win.MutationObserver(refresh);
+  observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:["open","disabled"]});
+- refresh();return {refresh,disconnect:()=>observer.disconnect()};
++ doc.addEventListener("pointerdown",outside,true);
++ doc.addEventListener("scroll",reposition,true);
++ win.addEventListener("resize",reposition);viewport?.addEventListener("resize",reposition);viewport?.addEventListener("scroll",reposition);
++ refresh();return {refresh,disconnect:()=>{current?.close();observer.disconnect();doc.removeEventListener("pointerdown",outside,true);doc.removeEventListener("scroll",reposition,true);win.removeEventListener("resize",reposition);viewport?.removeEventListener("resize",reposition);viewport?.removeEventListener("scroll",reposition);}};
+ }
+diff --git a/cloud/public/season-editor.css b/cloud/public/season-editor.css
+index 71275f2..e3abafd 100644
+--- a/cloud/public/season-editor.css
++++ b/cloud/public/season-editor.css
+@@ -5,7 +5,7 @@ html.tp-season-active body.vice-city-theme{color:var(--season-text)}
+ :is(html.tp-season-active,.tp-theme-stage) :is(.sidebar,.bottom-nav){background:var(--season-navigation)!important;border-color:var(--season-border)!important}
+ :is(html.tp-season-active,.tp-theme-stage) :is(.topbar,.tp-game-mini,.tp-game-hero,.tp-bp-compact){background:linear-gradient(125deg,var(--season-raised),var(--season-surface))!important;border-color:var(--season-border)!important}
+ :is(html.tp-season-active,.tp-theme-stage) :is(.panel,.item,.metric,.card,.tp-ticket-panel,.tp-bp,.tp-game-panel,.tp-season-assets>div){background:var(--season-surface)!important;border-color:var(--season-border)!important;color:var(--season-text)}
+-:is(html.tp-season-active,.tp-theme-stage) :is(input:not([type=color],[type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]),select,textarea,.tp-rich-surface,.tp-company-search-results){background:var(--season-input)!important;color:var(--season-text)!important;border-color:var(--season-border)!important}
++:is(html.tp-season-active,.tp-theme-stage) :is(input:not([type=color],[type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]),select,textarea,.tp-rich-surface,.tp-company-search-popup){background:var(--season-input)!important;color:var(--season-text)!important;border-color:var(--season-border)!important}
+ :is(html.tp-season-active,.tp-theme-stage) :is(input,textarea)::placeholder{color:var(--season-muted)!important}
+ :is(html.tp-season-active,.tp-theme-stage) :is(.primary,.tp-company-active,.tp-company-result:hover){background:linear-gradient(115deg,var(--season-accent),var(--season-secondary))!important;color:var(--season-buttonText)!important;border-color:var(--season-accent)!important}
+ :is(html.tp-season-active,.tp-theme-stage) :is(.nav.active,.nav:hover,.bottom-nav .active,.tp-ticket-tabs button[aria-pressed=true]){background:var(--season-raised)!important;color:var(--season-accent)!important;border-color:var(--season-accent)!important}
+diff --git a/cloud/public/styles.css b/cloud/public/styles.css
+index 790cbf5..d1850e0 100644
+--- a/cloud/public/styles.css
++++ b/cloud/public/styles.css
+@@ -572,11 +572,12 @@ dialog.tp-project-delete-dialog::backdrop{background:var(--season-ui-background-
+ .tp-company-search{display:block;position:relative;min-width:0;width:100%;text-align:left}
+ .toolbar>.tp-company-search,.tp-ticket-filters>.tp-company-search{flex:1 1 200px;min-width:150px;max-width:100%}
+ .tp-company-search-input{width:100%;min-width:0}
+-.tp-company-search-results{display:block;max-height:min(260px,35vh);overflow-y:auto;overscroll-behavior:contain;margin-top:5px;border:1px solid var(--vc-pink,var(--season-ui-secondary,#b38cf4));border-radius:10px;background:var(--season-surface,var(--season-ui-surface,#282540));padding:4px}
+-.tp-company-search-results[hidden],.tp-company-search-feedback[hidden]{display:none!important}
+-.tp-company-result{display:block;cursor:pointer;padding:11px 12px;border-radius:7px;overflow-wrap:anywhere;line-height:1.35;color:inherit}
++.tp-company-search-popup{position:fixed;inset:auto;z-index:1000;box-sizing:border-box;margin:0;padding:4px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--season-ui-border,var(--vc-pink,#b38cf4));border-radius:10px;background:var(--season-input,var(--season-ui-input,#282540));color:var(--season-text,var(--season-ui-text,#fff));box-shadow:0 10px 24px #0005;text-align:left;font-size:.875rem}
++.tp-company-search-popup[hidden],.tp-company-search-results[hidden],.tp-company-search-feedback[hidden]{display:none!important}
++.tp-company-search-results{display:block}
++.tp-company-result{display:block;cursor:pointer;padding:9px 10px;border-radius:7px;overflow-wrap:anywhere;line-height:1.35;color:inherit}
+ .tp-company-result:hover,.tp-company-active{background:var(--season-accent,var(--season-ui-secondary,#9c69d6));color:var(--season-ui-buttonText,#171324)}
+-.tp-company-search-feedback{display:block;font-size:.8rem;margin-top:5px;opacity:.85}
++.tp-company-search-feedback{display:block;padding:7px 10px;overflow-wrap:anywhere}
+ @media(max-width:680px){.tp-company-result{min-height:44px}.tp-company-search-input{font-size:16px}}
+ 
+ /* Explicit app updates: no involuntary reload while editing a ticket/document. */
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index ee1f5fa..3085f0c 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.41";
++const CACHE=CACHE_PREFIX+"v2.2.42";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/tests/company-search-smoke.mjs b/cloud/tests/company-search-smoke.mjs
+index 110a580..f6661e1 100644
+--- a/cloud/tests/company-search-smoke.mjs
++++ b/cloud/tests/company-search-smoke.mjs
+@@ -18,5 +18,19 @@ assert.equal(input.value,"Brixlegg");assert.equal(select.value,"2");
+ const next=document.createElement("select");next.id="tp-ticket-firm";next.innerHTML='<option value="">Alle Firmen</option><option value="a">Hippach</option>';document.body.append(next);
+ await new Promise(r=>setTimeout(r,0));assert.equal(document.querySelectorAll(".tp-company-search-input").length,2);
+ next.value="a";ctl.refresh();assert.equal(next.previousElementSibling.querySelector("input").value,"Hippach");
++const otherFields=['id="task-company-filter"','id="tp-project-company"','id="tp-project-company-choice"','id="tp21-company"','name="company"','name="company_id"','data-device-filter="firm"'];
++const extra=document.createElement("section");extra.innerHTML=otherFields.map(attr=>'<select '+attr+'><option value="c">Testfirma</option></select>').join("");document.body.append(extra);
++await new Promise(r=>setTimeout(r,0));
++assert.equal(extra.querySelectorAll(".tp-company-search-popup[hidden]").length,otherFields.length);
++const otherInput=extra.querySelector(".tp-company-search-input");
++otherInput.focus();
++assert.equal(otherInput.getAttribute("aria-expanded"),"true");
++document.body.dispatchEvent(new Event("pointerdown",{bubbles:true}));
++assert.equal(otherInput.getAttribute("aria-expanded"),"false");
++assert.equal(otherInput.value,"Testfirma");
++select.value="";
++assert.equal(select.checkValidity(),false);
++assert.equal(input.getAttribute("aria-invalid"),"true");
++assert.equal(input.parentElement.querySelector('[role="status"]').textContent,"Bitte eine Firma auswählen.");
+ ctl.disconnect();dom.window.close();
+ console.log("Company search: accent-insensitive live search, sorting, form value, keyboard, fallback and dynamic field passed");
+diff --git a/cloud/tests/device-attachments-browser.mjs b/cloud/tests/device-attachments-browser.mjs
+index 4f2978d..5b7e9f6 100644
+--- a/cloud/tests/device-attachments-browser.mjs
++++ b/cloud/tests/device-attachments-browser.mjs
+@@ -7,11 +7,13 @@ const base=resolve("cloud/public");
+ const jpg=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAMABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDIooor2T9dP//Z","base64");
+ const boot=`
+ import {createDeviceCenter} from '/it-devices.js';
++import {installCompanySearch} from '/company-search.js';
++installCompanySearch(document);
+ const device='10e06619-8373-4296-a0e3-1bcb58aaa44c',user='19e06619-8373-4296-a0e3-1bcb58aaa44c',other='20e06619-8373-4296-a0e3-1bcb58aaa44c';
+ const path=device+'/'+other+'/00000000-0000-0000-0000-000000000001-'+btoa('Kollege.txt');
+ const saved=new Map([[path,new Blob(['shared'])]]);
+ const db={
+- from(table){return {select(){return this},order(){return this},eq(){return this},range(){return {data:table==='tp_it_devices'?[{id:device,name:'Drucker',inventory_number:1001,serial_number:'TEST',status:'in_use'}]:[]}}}},
++ from(table){return {select(){return this},order(){return this},eq(){return this},range(){return {data:table==='tp_it_devices'?[{id:device,name:'Drucker',inventory_number:1001,serial_number:'TEST',status:'in_use',company_id:'demo'}]:[]}}}},
+  storage:{from(bucket){if(bucket!=='tp-device-attachments')throw Error('wrong bucket');return {
+   async list(prefix){const found=[...saved].filter(([p])=>p.startsWith(prefix+'/'));return {data:prefix===device?
+     [...new Set(found.map(([p])=>p.split('/')[1]))].map(name=>({name,id:null})):
+@@ -23,7 +25,7 @@ const db={
+  }}}
+ };
+ window.failOnce=true;
+-const center=createDeviceCenter({db,userId:()=>user,isAdmin:()=>new URLSearchParams(location.search).has('admin'),companies:()=>[],members:()=>[],openTicket(){},notice(){},fail(err){window.failure=String(err)}});
++const center=createDeviceCenter({db,userId:()=>user,isAdmin:()=>new URLSearchParams(location.search).has('admin'),companies:()=>[{id:'demo',name:'Beispielfirma'},{id:'other',name:'Andere Firma'}],members:()=>[],openTicket(){},notice(){},fail(err){window.failure=String(err)}});
+ document.querySelector('main').innerHTML=center.page();await center.open();
+ `;
+ const server=createServer(async(req,res)=>{
+@@ -44,6 +46,27 @@ async function open(page,suffix=""){
+ }
+ try{
+  const desktop=await browser.newPage({viewport:{width:1180,height:800}});
++ await desktop.goto(url);
++ const filter=desktop.locator('.tp-device-filters .tp-company-search-input');
++ const nextField=desktop.locator('[data-device-filter="category"]');
++ await filter.waitFor();const before=await nextField.boundingBox();
++ await filter.click();
++ await desktop.locator('.tp-company-search-popup:popover-open').waitFor();
++ assert.deepEqual(await nextField.boundingBox(),before,"Device company filter does not move adjacent fields");
++ await desktop.getByRole("option",{name:"Andere Firma",exact:true}).click();
++ await button(desktop,"Details / Tickethistorie").waitFor({state:"detached"});
++ assert.equal(await filter.inputValue(),"Andere Firma");
++ assert.equal(await desktop.locator('.tp-company-search-popup:popover-open').count(),0,"No popup left behind after filter redraw");
++ await filter.click();
++ await desktop.getByRole("option",{name:"Alle Firmen",exact:true}).click();
++ await desktop.locator('[data-device-new]').click();
++ const edit=desktop.locator("#tp-device-dialog"),editCompany=edit.getByRole("combobox",{name:"Firma suchen"});
++ await editCompany.click();
++ await edit.getByRole("option",{name:"Beispielfirma",exact:true}).click();
++ assert.equal(await edit.locator('[name="company_id"]').inputValue(),"demo");
++ assert.equal(await desktop.locator('.tp-company-search-popup:popover-open').count(),0,"Clicking an option inside a label must not reopen the popup");
++ await edit.getByRole("button",{name:"Abbrechen",exact:true}).click();
++ await edit.waitFor({state:"hidden"});
+  await open(desktop);
+  assert.equal(await button(desktop,"Foto aufnehmen").count(),0);
+  assert.equal(await desktop.getByRole("button",{name:"Löschen Kollege.txt"}).count(),0);
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index 0e45d3b..7838cd2 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -15,12 +15,14 @@ const css=[...doc.querySelectorAll('link[rel="stylesheet"]')].map(e=>'<link rel=
+ const fixture='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+css+'</head><body class="vice-city-theme"><div id="tp-ticket-subnav"></div><main id="content"></main><script type="module" src="/fixture.js"></script></body></html>';
+ const js=`import {createTicketCenter} from "/PREFIXtickets.js";
+ import {applySeasonDesign} from "/PREFIXseason-design.js";
++import {installCompanySearch} from "/PREFIXcompany-search.js";
++installCompanySearch(document);
+ const fixture={tp_tickets:[
+ {id:1,title:"Dringend",description:"- [ ] Prüfen",priority:"urgent",created_at:"2026-12-01T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
+ {id:2,title:"Niedrig",description:"Beispiel",priority:"low",created_at:"2026-12-02T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
+ {id:3,title:"Hoch",description:"Beispiel",priority:"high",created_at:"2026-11-30T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Softline"},
+ {id:4,title:"Normal",description:"Beispiel",priority:"normal",created_at:"2026-12-01T09:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Sonstiges"}],
+-tp_companies:[{id:"c",name:"LGH Hippach"}],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
++tp_companies:[{id:"c",name:"LGH Hippach"},{id:"b",name:"Müller Innsbruck"},...Array.from({length:18},(_,i)=>({id:"long-"+i,name:"Zentrale "+(i+1)+" mit einem sehr langen Firmennamen für die Layoutprüfung"}))],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
+ window.reads=0;window.calls=[];window.errors=[];window.prefs=null;window.uploads=[];window.failUploadOnce=false;
+ const db={storage:{from(bucket){
+  if(bucket!=="tp-ticket-attachments")throw Error("Wrong image bucket");
+@@ -55,11 +57,37 @@ const server=createServer((req,res)=>{
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ let browser;
+ try{
+- browser=await chromium.launch();
++ browser=await chromium.launch(process.env.RHT_CHROMIUM_PATH?{executablePath:process.env.RHT_CHROMIUM_PATH,args:["--no-sandbox"]}:{});
+  for(const viewport of [{width:1440,height:900},{width:820,height:1180},{width:390,height:844}]){
+   const page=await browser.newPage({viewport}),errors=[];page.on("pageerror",e=>errors.push(e.message));
+   await page.goto("http://127.0.0.1:"+server.address().port);await page.waitForFunction(()=>window.ready);
+   const ids=()=>page.locator("[data-ticket-id]").evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.ticketId)));
++  const geometry=selector=>page.locator(selector).evaluate(node=>({
++   rects:[node,...node.children].filter(el=>el.getClientRects().length).map(el=>el.getBoundingClientRect().toJSON()),
++   height:node.scrollHeight,scroll:node.scrollTop
++  }));
++  const popup=page.locator(".tp-company-search-popup:popover-open");
++  const assertPopupFits=async input=>{
++   const anchor=await input.boundingBox(),menu=await popup.boundingBox();
++   assert.ok(menu&&menu.height>0&&menu.width>0,"Company popup visible above the page or modal");
++   assert.ok(menu.x>=0&&menu.x+menu.width<=viewport.width+1&&menu.y>=0&&menu.y+menu.height<=viewport.height+1,"Company popup fits viewport");
++   assert.ok(menu.y>=anchor.y+anchor.height-1||menu.y+menu.height<=anchor.y+1,"Popup does not cover its search field");
++  };
++  const filter=page.locator(".tp-ticket-filters .tp-company-search-input");
++  await filter.waitFor();await filter.scrollIntoViewIfNeeded();
++  const before=await geometry(".tp-ticket-filters");
++  await filter.click();await assertPopupFits(filter);
++  assert.deepEqual(await geometry(".tp-ticket-filters"),before,"Opening firm filter must not move any toolbar control");
++  await filter.fill("keine passende firma xyz");
++  await popup.getByText("Keine passende Firma gefunden.").waitFor();
++  assert.deepEqual(await geometry(".tp-ticket-filters"),before,"No-result message must not move the toolbar");
++  await filter.press("Escape");assert.equal(await popup.count(),0);
++  assert.equal(await filter.inputValue(),"Alle Firmen");
++  await filter.click();await filter.fill("hippach");await popup.getByRole("option",{name:"LGH Hippach"}).click();
++  assert.equal(await page.locator("#tp-ticket-firm").inputValue(),"c");
++  await filter.click();await popup.getByRole("option",{name:"Alle Firmen"}).click();
++  assert.equal(await popup.count(),0);
++
+   assert.deepEqual(await ids(),[2,4,1,3]);
+   const reads=await page.evaluate(()=>window.reads);
+   for(const [mode,order] of [["oldest",[3,1,4,2]],["priority-high",[1,3,4,2]],["priority-low",[2,4,3,1]],["newest",[2,4,1,3]]]){
+@@ -122,7 +150,17 @@ try{
+   assert.equal(columns,viewport.width<=640?1:2);
+   // Real create form retains title, firm, priority, category, recurring options, editor, staff and attachments.
+   await dialog.locator('[name="title"]').fill("Erstellt im Browser");
+-  await dialog.locator('[name="company"]').selectOption("c");
++  const company=dialog.getByRole("combobox",{name:"Firma suchen"});
++  await company.scrollIntoViewIfNeeded();
++  const formBefore=await geometry("#tp-ticket-dialog .tp-ticket-form-meta");
++  await company.click();await assertPopupFits(company);
++  assert.deepEqual(await geometry("#tp-ticket-dialog .tp-ticket-form-meta"),formBefore,"Opening firm search must not resize ticket fields");
++  await company.press("Escape");
++  assert.equal(await dialog.isVisible(),true,"First Escape closes only the company menu");
++  await company.click();await company.fill("muller inns");
++  await company.press("ArrowDown");await company.press("Enter");
++  assert.equal(await company.inputValue(),"Müller Innsbruck");
++  assert.equal(await dialog.locator('[name="company"]').inputValue(),"b");
+   await dialog.locator('[name="priority"]').selectOption("high");
+   await dialog.locator('[name="work_category"]').selectOption("IT");
+   await dialog.locator('[name="candidate"]').check();
+@@ -150,6 +188,7 @@ try{
+   assert.ok(footer.bottom<=footer.formBottom+1,"Save button fully reachable at the bottom: "+JSON.stringify(footer));
+   await dialog.locator('button[type="submit"]').click();await page.waitForFunction(()=>window.calls.some(c=>c.fn==="tp_create_ticket")&&document.querySelector('[data-ticket-id="5"]'));
+   assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_description),longDescription);
++  assert.equal(await page.evaluate(()=>window.calls.find(c=>c.fn==="tp_create_ticket").args.p_company),"b");
+   assert.equal(await page.evaluate(()=>window.uploads.length),1);
+   assert.match(await page.evaluate(()=>window.uploads[0].path),/^5\/u\/[a-f0-9-]{36}-Screenshot-[a-f0-9-]+\.png$/);
+   assert.equal(await page.evaluate(()=>window.uploads[0].opts.contentType),"image/png");
+@@ -211,7 +250,7 @@ try{
+   assert.equal(await latest.locator("img,script").count(),0);
+   assert.match(await latest.textContent(),/<script>alert\(1\)<\/script>/);
+   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
+-  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace and safe stored comments passed");
++  console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments and anchored company search passed");
+   await page.close();
+  }
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
