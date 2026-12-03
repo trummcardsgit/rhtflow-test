@@ -1,0 +1,174 @@
+diff --git a/cloud/public/app.js b/cloud/public/app.js
+index 5520515..68b56da 100644
+--- a/cloud/public/app.js
++++ b/cloud/public/app.js
+@@ -1,3 +1,4 @@
++import {createInviteCodeDialog} from "./invite-code-dialog.js";
+ import {createExchangeInbox} from "./exchange-inbox.js";
+ import {createEntryTextEditor,entryPlainText,entryTextHtml} from "./entry-text-editor.js";
+ import {startupScreen,preloadSeasonArtwork} from "./startup-screen.js";
+@@ -127,11 +128,12 @@ const adminCenter=createAdminCenter({db,userId:()=>state.user?.id,isAdmin:()=>st
+  const res=await fetch(cfg.supabaseUrl+"/functions/v1/tp-activation-invite",{method:"POST",headers:{"content-type":"application/json","apikey":cfg.supabasePublishableKey,"authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"cancel",user_id:row.user_id,email:row.email})});
+  const body=await res.json().catch(()=>({}));
+  if(!res.ok||!body.ok)throw new Error(body.error||"Einladung konnte nicht gelöscht werden.");
+- state.inviteLink=null;await load();
++ inviteResult.reset();await load();
+ },resetPassword:async email=>{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error}});
+ const $=id=>document.getElementById(id);
+ let inviteFlow=["invite","recovery"].includes(new URLSearchParams(location.hash.slice(1)).get("type"));
+-const state={user:null,companies:[],entries:[],view:"dashboard",search:"",filter:"all",solutionCategory:"",isAdmin:false,invites:[],inviteLink:null,solutions:[],pushSubs:[],gameProfile:null,gameEvents:[]};
++const state={user:null,companies:[],entries:[],view:"dashboard",search:"",filter:"all",solutionCategory:"",isAdmin:false,invites:[],solutions:[],pushSubs:[],gameProfile:null,gameEvents:[]};
++const inviteResult=createInviteCodeDialog(document,{canShow:()=>!!state.user&&state.isAdmin});
+ async function refreshSeason(){
+  const request=++seasonRequest;
+  try{const {data,error}=await db.rpc("tp_season_branding",{p_revision:seasonRevision});if(request!==seasonRequest)return;if(error)throw error;
+@@ -260,7 +262,7 @@ async function load(){
+  state.companies=a.data||[];
+  state.entries=b.data||[];
+  const nextAdmin=!adminStatus.error&&adminStatus.data?.user_id===loadingUser;
+- if(state.isAdmin!==nextAdmin){testArtLoaded=false;if(!nextAdmin){document.querySelectorAll('.tp-bp-test-tools,#tp-season-admin,#tp-bps-admin,#tp-prestige-admin').forEach(el=>el.remove());seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();}}
++ if(state.isAdmin!==nextAdmin){testArtLoaded=false;if(!nextAdmin){inviteResult.reset();document.querySelectorAll('.tp-bp-test-tools,#tp-season-admin,#tp-bps-admin,#tp-prestige-admin').forEach(el=>el.remove());seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();}}
+  state.isAdmin=nextAdmin;
+  await Promise.all([loadMenuPreferences(loadingUser),profile.load(loadingUser),refreshPrestigeIcons(loadingUser)]);
+  if(state.user?.id!==loadingUser)return;
+@@ -281,7 +283,7 @@ async function load(){
+  if(state.user?.id!==loadingUser)return;
+  render();memberAvatars.refresh();
+ }
+-function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];state.inviteLink=null;state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();mailInbox.reset();devices.reset();companyEditor.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
++function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];inviteResult.reset();state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();mailInbox.reset();devices.reset();companyEditor.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
+ async function login(){
+  const emailField=$("login-email"),passwordField=$("login-password");
+  if(!emailField.reportValidity()||!passwordField.reportValidity())return;
+@@ -494,7 +496,7 @@ function invitePanel(){
+  const admin=state.isAdmin?
+  '<div class="panel"><h2>Benutzer einladen</h2><p>Nur du als Administrator kannst weitere Personen freischalten. Erstelle einen persönlichen Aktivierungscode und übergib ihn vertraulich. Neue Konten erhalten die Mitarbeiterrolle.</p>'+
+  '<form id="invite-form"><label>Vor- und Nachname<input id="invite-name" required maxlength="120" autocomplete="off"></label><label>E-Mail-Adresse des neuen Benutzers<input type="email" id="invite-email" required autocomplete="off" placeholder="person@firma.at"></label><button class="primary" type="submit">Aktivierungscode erstellen</button></form>'+
+- (state.inviteLink?'<div class="warning" style="margin-top:18px"><strong>Aktivierungscode erstellt</strong><p>Nur privat an die eingeladene Person übergeben. Der Code ist einmalig gültig.</p><input type="text" id="invite-share-link" readonly value="'+esc(state.inviteLink)+'"><button type="button" class="subtle" id="copy-invite-link" style="margin-top:10px">Aktivierungscode kopieren</button><button type="button" id="clear-invite-code">Code ausblenden</button></div>':'')+
++
+  '<h3 style="margin-top:24px">Bisherige Einladungen</h3>'+
+  (state.invites.length?state.invites.map(i=>'<p class="muted">'+esc(i.email)+' · '+esc(i.status==="sent"?"Gesendet":i.status==="pending"?"In Bearbeitung":"Fehlgeschlagen")+' · '+esc(fmt(i.created_at))+'</p>').join(""):'<p class="muted">Noch keine Einladungen</p>')+
+  '</div>':"";
+@@ -650,13 +652,6 @@ if(b.dataset.status){
+  notice("Aufgabe wurde wieder geöffnet. Die Lösung bleibt in der Wissensdatenbank.");
+  return await load();
+ }
+-if(b.id==="clear-invite-code"){state.inviteLink=null;render();return;}
+-if(b.id==="copy-invite-link"){
+- if(!state.isAdmin||!state.inviteLink)return;
+- await navigator.clipboard.writeText(state.inviteLink);
+- notice("Aktivierungscode kopiert. Nur privat weitergeben.");
+- return;
+-}
+ if(b.id==="enable-notifications")return await enablePush();
+ if(b.id==="test-notification")return await testPush();
+ if(b.id==="disable-push")return await disablePush();
+@@ -668,6 +663,7 @@ $("content").addEventListener("submit",async event=>{
+   event.preventDefault();
+   if(!state.isAdmin)return notice("Keine Administratorberechtigung.");
+   const name=$("invite-name").value.trim(),email=$("invite-email").value.trim().toLowerCase(),btn=event.target.querySelector('button[type="submit"]');
++  const caller=state.user?.id;
+   btn.disabled=true;
+   try{
+    const {data:{session}}=await db.auth.getSession();
+@@ -679,9 +675,11 @@ $("content").addEventListener("submit",async event=>{
+    });
+    const body=await res.json().catch(()=>({error:"Ungültige Serverantwort"}));
+    if(!res.ok)throw new Error(body.error||"Einladung fehlgeschlagen (HTTP "+res.status+")");
+-   state.inviteLink=typeof body.code==="string"?body.code:null;
+-   notice("Aktivierungscode für "+email+" erstellt. Bitte vertraulich weitergeben.");
+-   await load();
++   if(state.user?.id!==caller||!state.isAdmin)return;
++   if(!inviteResult.show(email,body.code))throw new Error("Der Server hat keinen Aktivierungscode zurückgegeben.");
++   // The code must not depend on background refresh or admin-panel rendering.
++   void load().catch(()=>{});
++
+   }catch(err){fail(err)}
+   finally{btn.disabled=false;}
+  }
+diff --git a/cloud/public/index.html b/cloud/public/index.html
+index a273ec7..6c8f75b 100644
+--- a/cloud/public/index.html
++++ b/cloud/public/index.html
+@@ -330,4 +330,5 @@ html[data-startup-pending] body>:not(#tp-startup-screen){visibility:hidden!impor
+   <button type="button" role="menuitem" data-table-action="table-delete" class="tp-table-danger tp-table-delete-all">▤ Ganze Tabelle löschen</button>
+  </div>
+ </dialog>
++<dialog id="tp-invite-result" class="tp-ticket-dialog" aria-labelledby="tp-invite-result-heading"><h2 id="tp-invite-result-heading">Aktivierungscode erstellt</h2><p>Für <strong id="tp-invite-result-email"></strong>. Bitte nur privat weitergeben.</p><label>Aktivierungscode<input type="text" id="tp-invite-result-code" readonly autocomplete="off" spellcheck="false"></label><p id="tp-invite-result-status" role="status"></p><div class="tp-ticket-actions"><button type="button" class="primary" id="tp-invite-result-copy">Aktivierungscode kopieren</button><button type="button" id="tp-invite-result-close">Schließen</button></div></dialog>
+ <script src="./config.js"></script><script src="./vendor/supabase-2.95.3.js"></script><script type="module" src="./startup-screen.js"></script><script type="module" src="./pwa-update.js"></script><script type="module" src="./app.js"></script></body></html>
+diff --git a/cloud/public/invite-code-dialog.js b/cloud/public/invite-code-dialog.js
+new file mode 100644
+index 0000000..944ea2e
+--- /dev/null
++++ b/cloud/public/invite-code-dialog.js
+@@ -0,0 +1,22 @@
++export function createInviteCodeDialog(doc,{canShow,copy=value=>doc.defaultView.navigator.clipboard.writeText(value)}){
++ const dialog=doc.getElementById("tp-invite-result"),field=doc.getElementById("tp-invite-result-code");
++ const recipient=doc.getElementById("tp-invite-result-email"),status=doc.getElementById("tp-invite-result-status");
++ const clear=()=>{field.value="";recipient.textContent="";status.textContent="";};
++ dialog.addEventListener("close",()=>{if(!dialog.open)clear();});
++ doc.getElementById("tp-invite-result-close").onclick=()=>{clear();dialog.close();};
++ doc.getElementById("tp-invite-result-copy").onclick=async()=>{
++  if(!dialog.open||!canShow()||!field.value)return;
++  try{await copy(field.value);if(dialog.open)status.textContent="Kopiert. Bitte nur privat weitergeben.";}
++  catch{if(dialog.open){field.focus();field.select();status.textContent="Automatisches Kopieren nicht möglich. Der Code ist markiert und kann manuell kopiert werden.";}}
++ };
++ return {
++  show(email,code){
++   if(!canShow()||typeof code!=="string"||!code.trim())return false;
++   recipient.textContent=email;field.value=code;status.textContent="";
++   if(!dialog.open)dialog.showModal();
++   field.focus();field.select();
++   return true;
++  },
++  reset(){clear();if(dialog.open)dialog.close();}
++ };
++}
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 984a004..2060474 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,9 +1,9 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.48";
++const CACHE=CACHE_PREFIX+"v2.2.49";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+-const ASSETS=["./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
++const ASSETS=["./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+ self.addEventListener("install",event=>{
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,SCOPE),{cache:"reload"})))).then(()=>self.skipWaiting()));
+ });
+diff --git a/cloud/tests/activation-smoke.mjs b/cloud/tests/activation-smoke.mjs
+index 4a2f98b..3da004b 100644
+--- a/cloud/tests/activation-smoke.mjs
++++ b/cloud/tests/activation-smoke.mjs
+@@ -15,3 +15,27 @@ assert.equal(calls.filter(x=>x[0]==="verify").length,1);assert.equal(calls.at(-1
+ const inactive=createActivation(auth,async()=>false);
+ await assert.rejects(inactive.activate(form),/nicht freigeschaltet/);
+ console.log("Activation: native one-time token, email match, password validation, isolated session and retry passed");
++
++const {JSDOM:InviteJSDOM}=await import("jsdom");
++const {createInviteCodeDialog}=await import("../public/invite-code-dialog.js");
++const resultDoc=new InviteJSDOM((await import("node:fs")).readFileSync(new URL("../public/index.html",import.meta.url),"utf8")).window.document;
++const resultDialog=resultDoc.getElementById("tp-invite-result"),resultCode=resultDoc.getElementById("tp-invite-result-code");
++resultDialog.showModal=function(){this.setAttribute("open","")};
++resultDialog.close=function(){this.removeAttribute("open");this.dispatchEvent(new resultDoc.defaultView.Event("close"));};
++let adminAllowed=true,copied=null;
++const resultUI=createInviteCodeDialog(resultDoc,{canShow:()=>adminAllowed,copy:value=>{copied=value;}});
++const fakeCode="I-example-test-code";
++assert.equal(resultUI.show("demo@example.test",fakeCode),true);
++assert.equal(resultDialog.open,true);
++assert.equal(resultCode.value,fakeCode);
++await resultDoc.getElementById("tp-invite-result-copy").onclick();
++assert.equal(copied,fakeCode);
++resultDoc.getElementById("content").innerHTML="<p>Simulierter Verwaltungs-Refresh</p>";
++assert.equal(resultCode.value,fakeCode,"The result is independent of admin view rerenders");
++resultUI.reset();
++assert.equal(resultCode.value,"");
++assert.equal(resultDialog.open,false);
++adminAllowed=false;
++assert.equal(resultUI.show("demo@example.test",fakeCode),false);
++assert.equal(resultCode.value,"");
++console.log("Invite result dialog: immediate display, independent refresh, copy, sign-out cleanup and role gate passed");
