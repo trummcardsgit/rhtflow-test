@@ -22,6 +22,9 @@ jobs:
           ref: 15a9df0601168e7acaae97039cd1a084fdc66752
           path: source
           persist-credentials: false
+      - name: Apply TEST-only device attachment overlay
+        working-directory: source
+        run: git apply --check ../patches/2.2.40-device-attachments.patch && git apply ../patches/2.2.40-device-attachments.patch
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -35,7 +38,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2238-app.js
+          node --check cloud/staging-preview/rht-v2240-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
@@ -75,7 +78,7 @@ jobs:
           node cloud/tests/bp-member-cosmetics-smoke.mjs || status=1
           node cloud/tests/vice-city-theme-smoke.mjs || status=1
           exit $status
-      - name: Verify avatar frames in Chromium desktop and mobile
+      - name: Verify devices and other flows in Chromium desktop and mobile
         working-directory: source
         run: |
           cloud/node_modules/.bin/playwright install --with-deps chromium
@@ -88,6 +91,7 @@ jobs:
           RHTFLOW_TEST_BUILD=1 node cloud/tests/management-menu-browser.mjs || status=1
           node cloud/tests/ticket-editor-browser.mjs || status=1
           node cloud/tests/ticket-season-browser.mjs || status=1
+          node cloud/tests/device-attachments-browser.mjs || status=1
           RHTFLOW_TEST_BUILD=1 node cloud/tests/ticket-experience-browser.mjs || status=1
           exit $status
       - name: Validate and isolate service worker

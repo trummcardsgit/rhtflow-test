@@ -1,0 +1,431 @@
+diff --git a/cloud/public/app.js b/cloud/public/app.js
+index 16d7a98..f4174ff 100644
+--- a/cloud/public/app.js
++++ b/cloud/public/app.js
+@@ -117,7 +117,7 @@ async function loadMenuPreferences(uid){
+  }catch(e){if(state.user?.id===uid&&revision===menuRevision){menuReady=false;console.warn("Menüeinstellungen konnten nicht geladen werden",e);}}
+ }
+ const ticketCenter=createTicketCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,refreshApp:load,ticketOrder:()=>menuPrefs.ticket_order,customizeOrder:()=>openMenuEditor(true),uploadConfig:cfg,openDevice:id=>{nav("devices");void devices.open(id);}});
+-const devices=createDeviceCenter({db,userId:()=>state.user?.id,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
++const devices=createDeviceCenter({db,config:cfg,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
+ const companyEditor=createCompanyEditor({document,db,userId:()=>state.user?.id,notice,fail,refresh:load});
+ const adminCenter=createAdminCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,settingsPanel:()=>invitePanel(),cancelInvitation:async row=>{
+  const {data:{session}}=await db.auth.getSession();
+diff --git a/cloud/public/device-attachments.js b/cloud/public/device-attachments.js
+new file mode 100644
+index 0000000..8d618f9
+--- /dev/null
++++ b/cloud/public/device-attachments.js
+@@ -0,0 +1,135 @@
++import {attachmentIcon,attachmentSize,attachmentLimit,mountTicketClipboard,ticketUploadTransport} from "./ticket-attachments.js";
++
++export const deviceAttachmentBucket="tp-device-attachments";
++const binary="application/octet-stream";
++const encodedName=name=>btoa(String.fromCharCode(...new TextEncoder().encode(name))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
++export function deviceFilename(key){
++ const original=String(key).slice(37).replaceAll("-","+").replaceAll("_","/");
++ try{return new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(original),c=>c.charCodeAt(0)))||"Datei";}
++ catch{return "Datei";}
++}
++export function validateDeviceFiles(files){
++ if(files.length>10||files.reduce((sum,f)=>sum+f.size,0)>50*1024*1024)throw Error("Maximal 10 Dateien bzw. 50 MB pro Upload.");
++ for(const file of files){
++  if(!file.size||file.size>attachmentLimit)throw Error("Datei leer oder größer als 10 MB: "+file.name);
++  if(!file.name||new TextEncoder().encode(file.name).length>512||/[\/\\\x00-\x1f\x7f]/.test(file.name))throw Error("Dateiname ungültig oder zu lang.");
++ }
++ return files;
++}
++export function isSmartphonePwa(win){
++ const nav=win.navigator,ua=nav.userAgent||"";
++ return Boolean((nav.standalone===true||win.matchMedia?.("(display-mode: standalone)")?.matches)&&
++  /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua)&&!/iPad/i.test(ua)&&nav.maxTouchPoints>0);
++}
++export function deviceAttachmentMarkup(allowCamera){
++ return '<section class="tp-device-attachments" aria-label="Geräteanhänge"><h3>Dateianhänge</h3>'+
++ '<form data-device-files-form><div class="tp-device-file-actions"><button type="button" class="tp-device-file-button" data-device-file-pick>Dateien auswählen</button>'+
++ (allowCamera?'<button type="button" class="tp-device-file-button" data-device-photo-pick>Foto aufnehmen</button><input type="file" accept="image/*" capture="environment" data-device-photo hidden>':'')+
++ '</div><label hidden><input name="attachments" type="file" multiple hidden></label><button type="submit" class="tp-device-file-button">Anhängen</button></form>'+
++ '<p role="status" data-device-file-status></p><div data-device-file-list class="tp-device-file-list"></div></section>';
++}
++export async function listDeviceFiles(bucket,device){
++ async function all(prefix){
++  const files=[];
++  for(let offset=0;;offset+=100){
++   const {data,error}=await bucket.list(prefix,{limit:100,offset,sortBy:{column:"name",order:"asc"}});
++   if(error)throw error;
++   files.push(...(data||[]));
++   if((data||[]).length<100)return files;
++  }
++ }
++ const folders=(await all(device)).filter(x=>!x.id&&/^[0-9a-f-]{36}$/.test(x.name));
++ const result=[];
++ for(let i=0;i<folders.length;i+=8){
++  const chunks=await Promise.all(folders.slice(i,i+8).map(async folder=>{
++   const user=folder.name, prefix=device+"/"+user;
++   return (await all(prefix)).filter(f=>f.id).map(f=>({path:prefix+"/"+f.name,user,name:deviceFilename(f.name),size:f.metadata?.size||0,created:f.created_at||""}));
++  }));
++  result.push(...chunks.flat());
++ }
++ return result.sort((a,b)=>b.created.localeCompare(a.created)||a.name.localeCompare(b.name,"de"));
++}
++export function mountDeviceAttachments(root,{db,config,device,user,admin=false,active=()=>true}){
++ const form=root.querySelector("[data-device-files-form]"),doc=form.ownerDocument,win=doc.defaultView;
++ const picker=form.elements.attachments, camera=form.querySelector("[data-device-photo]");
++ const status=root.querySelector("[data-device-file-status]"),list=root.querySelector("[data-device-file-list]");
++ const pick=form.querySelector("[data-device-file-pick]"),shoot=form.querySelector("[data-device-photo-pick]"),submit=form.querySelector("[type=submit]");
++ const bucket=db.storage.from(deviceAttachmentBucket),transport=ticketUploadTransport(db,config,deviceAttachmentBucket);
++ let busy=false,version=0,staged;
++ const canChange=()=>active()&&!busy;
++ const show=(label)=>{if(active())status.textContent=label;};
++ const message=(err,fallback)=>err instanceof Error&&err.message?err.message:fallback;
++ const sync=()=>{pick.disabled=busy;if(shoot)shoot.disabled=busy;submit.disabled=busy||!staged.files().length;for(const b of list.querySelectorAll("button"))b.disabled=busy;};
++ staged=mountTicketClipboard(form,{validate:validateDeviceFiles,previewFiles:false,removeClass:"tp-device-file-button",hint:"Dateien auswählen oder hierher ziehen. Alle Dateitypen, max. 10 MB pro Datei und 10 Dateien / 50 MB je Upload.",onChange:()=>{if(staged)sync();},fail:e=>show(message(e,"Datei konnte nicht ausgewählt werden.")),canChange});
++ pick.onclick=()=>picker.click();
++ if(shoot)shoot.onclick=()=>camera.click();
++ if(camera)camera.onchange=()=>{const files=Array.from(camera.files||[]);camera.value="";staged.addFiles(files);};
++ function button(label,fn,name){
++  const b=doc.createElement("button");b.type="button";b.className="tp-device-file-button";b.textContent=label;b.setAttribute("aria-label",label+" "+name);b.onclick=fn;return b;
++ }
++ async function load(){
++  const rev=++version;
++  const rows=await listDeviceFiles(bucket,device);
++  if(!active()||rev!==version)return;
++  list.replaceChildren();
++  if(!rows.length){const empty=doc.createElement("p");empty.textContent="Noch keine Dateien angehängt.";list.append(empty);return;}
++  for(const file of rows){
++   const line=doc.createElement("div");line.className="tp-device-file-row";
++   const text=doc.createElement("span");text.textContent=attachmentIcon(file.name)+" "+file.name+" · "+attachmentSize(file.size);
++   line.append(text);
++   line.append(button("Herunterladen",async()=>{
++    if(!canChange())return;
++    busy=true;sync();show("Download wird vorbereitet …");
++    try {
++     const {data,error}=await bucket.download(file.path);
++     if(error||!data)throw error||Error("Datei fehlt.");
++     if(!active())return;
++     const blob=new Blob([data],{type:binary}),url=win.URL.createObjectURL(blob),a=doc.createElement("a");
++     a.href=url;a.download=file.name;root.append(a);
++     try{a.click();}finally{a.remove();win.setTimeout(()=>win.URL.revokeObjectURL(url),30_000);}
++     show("Download gestartet.");
++    }catch{show("Datei konnte nicht heruntergeladen werden.");}
++    finally{busy=false;if(active())sync();}
++   },file.name));
++   if(file.user===user||admin)line.append(button("Löschen",async()=>{
++    if(!canChange()||!win.confirm("Anhang „"+file.name+"“ löschen?"))return;
++    busy=true;sync();
++    try{
++     const {data,error}=await bucket.remove([file.path]);
++     if(error||!data?.some(x=>x.name===file.path))throw error||Error("Löschen nicht bestätigt.");
++     try{await load();show("Anhang gelöscht.");}catch{show("Anhang gelöscht. Die Liste konnte nicht neu geladen werden.");}
++    }catch{show("Anhang konnte nicht gelöscht werden.");}
++    finally{busy=false;if(active())sync();}
++   },file.name));
++   list.append(line);
++  }
++  sync();
++ }
++ form.onsubmit=async e=>{
++  e.preventDefault();if(!canChange())return;
++  const files=staged.files();if(!files.length)return;
++  try{validateDeviceFiles(files);}catch(err){show(message(err,"Dateien ungültig."));return;}
++  busy=true;sync();const successful=[];let completed=0;
++  try{
++   for(const file of files){
++    if(!active())break;
++    const path=device+"/"+user+"/"+crypto.randomUUID()+"-"+encodedName(file.name);
++    const progress=ratio=>staged.progress({completed,total:files.length,file:file.name,ratio});
++    progress(0);
++    try{
++     const {error}=transport?await transport(path,file,binary,progress):await bucket.upload(path,file,{contentType:binary,cacheControl:"60",upsert:false});
++     if(!error)successful.push(file);
++    }catch{/* Leave the failed file in the queue so users can retry. */}
++    completed++;progress(0);
++   }
++   if(!active())return;
++   staged.removeFiles(successful);
++   let refreshed=true;try{await load();}catch{refreshed=false;}
++   const remaining=files.length-successful.length;
++   show(successful.length+" von "+files.length+" Datei(en) angehängt."+(remaining?" Fehlgeschlagene Dateien können erneut versucht werden.":"")+(refreshed?"":" Liste konnte nicht geladen werden. Gerät erneut öffnen."));
++  }finally{busy=false;if(active())sync();}
++ };
++ sync();show("Anhänge werden geladen …");
++ load().then(()=>{if(!busy&&status.textContent==="Anhänge werden geladen …")show("");}).catch(()=>{if(!busy)show("Anhänge konnten nicht geladen werden.");});
++ return {dispose:()=>staged.dispose()};
++}
+diff --git a/cloud/public/it-devices.js b/cloud/public/it-devices.js
+index d1c386b..f4602ae 100644
+--- a/cloud/public/it-devices.js
++++ b/cloud/public/it-devices.js
+@@ -1,3 +1,4 @@
++import {deviceAttachmentMarkup,isSmartphonePwa,mountDeviceAttachments} from "./device-attachments.js";
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ export const deviceStatuses=Object.freeze({in_use:"In Verwendung",stock:"Auf Lager",repair:"In Reparatur",defective:"Defekt",retired:"Ausgemustert"});
+ const priorities={low:"Niedrig",normal:"Normal",high:"Hoch",urgent:"Dringend"},ticketStatuses={open:"Offen",accepted:"In Bearbeitung",rejected:"Abgelehnt",closed:"Abgeschlossen"};
+@@ -32,12 +33,13 @@ export function mountDevicePicker(form,devices,initial=[]){
+ export async function fetchAll(db,table,configure=q=>q){
+  const list=[];for(let from=0;;from+=500){const r=await configure(db.from(table).select("*")).range(from,from+499);if(r.error)throw r.error;list.push(...(r.data||[]));if((r.data||[]).length<500)return list;}
+ }
+-export function createDeviceCenter({db,userId,companies,members,openTicket,notice,fail}){
+- let rows=[],filters={search:"",firm:"",category:"",status:"",sort:"inventory"},epoch=0,selected=null;
++export function createDeviceCenter({db,config,userId,isAdmin=()=>false,companies,members,openTicket,notice,fail}){
++ let rows=[],filters={search:"",firm:"",category:"",status:"",sort:"inventory"},epoch=0,selected=null,attachmentPanel=null,detailEpoch=0;
++ const disposeAttachments=()=>{attachmentPanel?.dispose();attachmentPanel=null;detailEpoch++;};
+  const root=()=>document.getElementById("tp-device-root");
+  const page=()=>'<section id="tp-device-root" class="tp-ticket-center"><p role="status">IT-Geräte werden geladen …</p></section>';
+  const alive=(u,e,el)=>userId()===u&&epoch===e&&root()===el;
+- function reset(){epoch++;rows=[];selected=null;filters={search:"",firm:"",category:"",status:"",sort:"inventory"};}
++ function reset(){disposeAttachments();epoch++;rows=[];selected=null;filters={search:"",firm:"",category:"",status:"",sort:"inventory"};}
+  function hasOpenDialog(){return !!root()?.querySelector("dialog[open]");}
+  async function open(id=null){
+   const u=userId(),el=root(),e=++epoch;if(!u||!el)return;selected=id;
+@@ -55,6 +57,7 @@ export function createDeviceCenter({db,userId,companies,members,openTicket,notic
+   el.querySelectorAll("[data-device-edit]").forEach(b=>b.onclick=()=>editor(rows.find(d=>d.id===b.dataset.deviceEdit)));
+  }
+  function editor(d=null){
++  disposeAttachments();
+   const dlg=root()?.querySelector("dialog"),u=userId();if(!dlg||!u)return;if(dlg.open)dlg.close();
+   const field=(k,label,max,required=false)=>'<label>'+label+'<input name="'+k+'" maxlength="'+max+'" '+(required?'required ':'')+'value="'+esc(d?.[k]||"")+'"></label>';
+   dlg.innerHTML='<form class="tp-device-editor-form"><div class="tp-device-dialog-heading"><h2 id="tp-device-dialog-title">'+esc(d?"Gerät #"+d.inventory_number+" bearbeiten":"Neues IT-Gerät")+'</h2><p class="muted">'+(d?"Inventarnummer ist unveränderlich.":"Inventarnummer wird automatisch vergeben.")+'</p></div><div class="tp-device-fields tp-device-required">'+field("name","Gerätename *",200,true)+field("serial_number","Seriennummer *",200,true)+'</div><details class="tp-device-extra" open><summary>Weitere Angaben (optional)</summary><div class="tp-device-fields"><label>Firma<select name="company_id">'+options([["","Keine Firma"],...companies().map(c=>[c.id,c.name])],d?.company_id)+'</select></label>'+field("location","Standort",200)+field("category","Gerätekategorie",100)+field("manufacturer","Hersteller",100)+field("model","Modell",100)+'<label>Mitarbeiter<select name="employee_id">'+options([["","Niemand"],...members().filter(m=>m.active||m.user_id===d?.employee_id).map(m=>[m.user_id,m.display_name])],d?.employee_id)+'</select></label><label>Anschaffungsdatum<input type="date" name="purchased_on" value="'+esc(d?.purchased_on||"")+'"></label><label>Gerätestatus<select name="status">'+options(Object.entries(deviceStatuses),d?.status||"in_use")+'</select></label></div><label class="tp-device-notes">Beschreibung / Notizen<textarea name="notes" rows="3" maxlength="10000">'+esc(d?.notes||"")+'</textarea></label></details><div class="tp-ticket-actions"><button type="button" data-cancel>Abbrechen</button><button type="submit" class="primary">Speichern</button></div></form>';
+@@ -70,8 +73,8 @@ export function createDeviceCenter({db,userId,companies,members,openTicket,notic
+  }
+  async function detail(id){
+   const el=root(),d=rows.find(x=>x.id===id),dlg=el?.querySelector("dialog"),u=userId(),e=epoch;if(!d||!dlg||!u)return;
+-  selected=id;if(dlg.open)dlg.close();dlg.innerHTML='<h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><p role="status">Tickethistorie wird geladen …</p><button type="button" data-close-detail>Schließen</button>';dlg.querySelector("[data-close-detail]").onclick=()=>dlg.close();dlg.showModal();
+-  const current=()=>alive(u,e,el)&&dlg.open&&selected===id;
++  disposeAttachments();const rev=detailEpoch;selected=id;if(dlg.open)dlg.close();dlg.oncancel=null;dlg.innerHTML='<h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><p role="status">Tickethistorie wird geladen …</p><button type="button" data-close-detail>Schließen</button>';dlg.querySelector("[data-close-detail]").onclick=()=>dlg.close();dlg.showModal();
++  const current=()=>alive(u,e,el)&&dlg.open&&selected===id&&detailEpoch===rev;
+   try{
+    const links=await fetchAll(db,"tp_ticket_devices",q=>q.eq("device_id",id).order("ticket_id"));
+    const tickets=[],closed=new Map(),ids=links.map(x=>x.ticket_id);
+@@ -83,9 +86,10 @@ export function createDeviceCenter({db,userId,companies,members,openTicket,notic
+    tickets.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+    const done=tickets.filter(t=>t.status==="closed").length,open=tickets.filter(t=>["open","accepted"].includes(t.status)).length;
+    const facts=[["Seriennummer",d.serial_number],["Firma",company(d,companies())],["Standort",d.location],["Kategorie",d.category],["Hersteller",d.manufacturer],["Modell",d.model],["Mitarbeiter",employee(d,members())],["Anschaffung",day(d.purchased_on)],["Status",deviceStatuses[d.status]],["Notizen",d.notes]];
+-   dlg.innerHTML='<div class="tp-ticket-head"><h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><button type="button" data-edit-detail>✎ Bearbeiten</button></div><div class="tp-device-fields">'+facts.map(([k,v])=>'<div><small class="muted">'+esc(k)+'</small><p class="tp-device-value">'+esc(v||"–")+'</p></div>').join("")+'</div><h3>Tickethistorie</h3><div class="tp-device-stats">'+[["Alle Tickets",tickets.length],["Offen / in Bearbeitung",open],["Abgeschlossen",done],["Letztes Ticket",day(tickets[0]?.created_at)]].map(([label,n])=>'<div class="metric"><strong>'+esc(n)+'</strong><span>'+esc(label)+'</span></div>').join("")+'</div><div class="tp-device-history">'+(tickets.map(t=>'<article class="item"><strong>'+esc(companies().find(c=>c.id===t.company_id)?.name||"Unbekannt")+'</strong><h4>'+esc(t.title)+'</h4><p>'+esc(day(t.created_at))+' · '+esc(priorities[t.priority]||t.priority)+' · '+esc(ticketStatuses[t.status]||t.status)+'</p><p>Bearbeiter: '+esc(members().find(m=>m.user_id===t.assignee_id)?.display_name||"–")+' · Abschluss: '+esc(day(closed.get(String(t.id))))+'</p><button type="button" data-open-ticket="'+esc(t.id)+'">Ticket öffnen</button></article>').join("")||'<p>Keine verknüpften Tickets.</p>')+'</div><button type="button" data-close-detail>Schließen</button>';
+-   dlg.querySelector("[data-close-detail]").onclick=()=>dlg.close();dlg.querySelector("[data-edit-detail]").onclick=()=>editor(d);
+-   dlg.querySelectorAll("[data-open-ticket]").forEach(b=>b.onclick=()=>{dlg.close();openTicket(b.dataset.openTicket);});
++   dlg.innerHTML='<div class="tp-ticket-head"><h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><button type="button" data-edit-detail>✎ Bearbeiten</button></div><div class="tp-device-fields">'+facts.map(([k,v])=>'<div><small class="muted">'+esc(k)+'</small><p class="tp-device-value">'+esc(v||"–")+'</p></div>').join("")+'</div>'+deviceAttachmentMarkup(isSmartphonePwa(dlg.ownerDocument.defaultView))+'<h3>Tickethistorie</h3><div class="tp-device-stats">'+[["Alle Tickets",tickets.length],["Offen / in Bearbeitung",open],["Abgeschlossen",done],["Letztes Ticket",day(tickets[0]?.created_at)]].map(([label,n])=>'<div class="metric"><strong>'+esc(n)+'</strong><span>'+esc(label)+'</span></div>').join("")+'</div><div class="tp-device-history">'+(tickets.map(t=>'<article class="item"><strong>'+esc(companies().find(c=>c.id===t.company_id)?.name||"Unbekannt")+'</strong><h4>'+esc(t.title)+'</h4><p>'+esc(day(t.created_at))+' · '+esc(priorities[t.priority]||t.priority)+' · '+esc(ticketStatuses[t.status]||t.status)+'</p><p>Bearbeiter: '+esc(members().find(m=>m.user_id===t.assignee_id)?.display_name||"–")+' · Abschluss: '+esc(day(closed.get(String(t.id))))+'</p><button type="button" data-open-ticket="'+esc(t.id)+'">Ticket öffnen</button></article>').join("")||'<p>Keine verknüpften Tickets.</p>')+'</div><button type="button" data-close-detail>Schließen</button>';
++   if(db.storage)attachmentPanel=mountDeviceAttachments(dlg.querySelector(".tp-device-attachments"),{db,config,device:id,user:u,admin:isAdmin(),active:current});
++   dlg.querySelector("[data-close-detail]").onclick=()=>{disposeAttachments();dlg.close();};dlg.querySelector("[data-edit-detail]").onclick=()=>editor(d);
++   dlg.querySelectorAll("[data-open-ticket]").forEach(b=>b.onclick=()=>{disposeAttachments();dlg.close();openTicket(b.dataset.openTicket);});
+   }catch(err){if(current()){dlg.querySelector('[role="status"]').textContent="Tickethistorie konnte nicht geladen werden.";fail(err);}}
+  }
+  return {page,open,reset,hasOpenDialog};
+diff --git a/cloud/public/it-service.css b/cloud/public/it-service.css
+index 6f60a73..d1f6771 100644
+--- a/cloud/public/it-service.css
++++ b/cloud/public/it-service.css
+@@ -71,7 +71,7 @@
+  font-weight:650;line-height:1.3;white-space:normal;overflow-wrap:anywhere;
+ }
+ .tp-device-card .tp-ticket-actions button:hover:not(:disabled),
+-#tp-device-dialog button:not(.primary):hover:not(:disabled){
++#tp-device-dialog button:not(.primary,.tp-device-file-button):hover:not(:disabled){
+  border-color:var(--season-ui-accent,#ffa7d9);
+  background:color-mix(in srgb,var(--season-ui-accent,#ffa7d9) 15%,var(--season-ui-raised,#493052));
+ }
+@@ -117,3 +117,17 @@ dialog#tp-device-dialog{
+  #tp-device-dialog .tp-device-extra{padding:10px}
+  #tp-device-dialog .tp-device-editor-form .tp-ticket-actions button{flex:1 1 110px}
+ }
++
++/* Device files follow the currently active Season, including mobile camera actions. */
++#tp-device-dialog .tp-device-attachments{margin-block:18px;padding:14px;border:1px solid var(--season-ui-border,#745484);border-radius:12px;background:var(--season-ui-surface,#271a36);min-width:0}
++#tp-device-dialog .tp-device-attachments h3{margin:0 0 10px}
++#tp-device-dialog .tp-device-attachments form{gap:8px;grid-template-columns:minmax(0,1fr)}
++#tp-device-dialog .tp-device-attachments [hidden]{display:none}
++#tp-device-dialog .tp-device-attachments :is([data-device-file-status],.tp-device-file-list:empty){margin-block:8px}
++#tp-device-dialog .tp-device-attachments [data-device-file-status]:empty{display:none}
++#tp-device-dialog :is(.tp-device-file-actions,.tp-device-file-row){display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
++#tp-device-dialog .tp-device-file-row{padding:9px 0;border-top:1px solid var(--season-ui-border,#745484)}
++#tp-device-dialog .tp-device-file-row span{flex:1 0 min(220px,100%);color:var(--season-ui-text,#fff);overflow-wrap:anywhere;min-width:0}
++#tp-device-dialog .tp-device-attachments button.tp-device-file-button{justify-self:start;min-height:40px;color:var(--season-ui-accent,#ff9cda);border:1px solid var(--season-ui-accent,#ff9cda);background:var(--season-ui-raised,#603768)}
++@media(hover:hover){#tp-device-dialog .tp-device-attachments button.tp-device-file-button:hover:not(:disabled){background:var(--season-ui-accent,#ff9cda);color:var(--season-ui-background,#170b21)}}
++#tp-device-dialog .tp-device-attachments button.tp-device-file-button:focus-visible{outline:2px solid var(--season-ui-accent,#ff9cda);outline-offset:3px}
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 21be51c..5d394f5 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,9 +1,9 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.38";
++const CACHE=CACHE_PREFIX+"v2.2.40";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+-const ASSETS=["./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
++const ASSETS=["./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+ self.addEventListener("install",event=>{
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,SCOPE),{cache:"reload"})))).then(()=>self.skipWaiting()));
+ });
+diff --git a/cloud/public/ticket-attachments.js b/cloud/public/ticket-attachments.js
+index d600d0f..cd7b9e5 100644
+--- a/cloud/public/ticket-attachments.js
++++ b/cloud/public/ticket-attachments.js
+@@ -47,11 +47,11 @@ export async function verifyAttachmentContent(file,mime){
+  return mime;
+ }
+ // XHR reports actual per-file transfer progress; tokens are sent only to the configured project.
+-export function ticketUploadTransport(db,config){
++export function ticketUploadTransport(db,config,bucketName="tp-ticket-attachments"){
+  if(!config?.supabaseUrl||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(config.supabaseUrl)||!config.supabasePublishableKey||typeof XMLHttpRequest==="undefined")return null;
+  return async(path,file,mime,onProgress)=>{
+   const {data,error}=await db.auth.getSession();if(error||!data?.session?.access_token)return {error:Error("Sitzung nicht verfügbar.")};
+-  const url=config.supabaseUrl+"/storage/v1/object/tp-ticket-attachments/"+path.split("/").map(encodeURIComponent).join("/");
++  const url=config.supabaseUrl+"/storage/v1/object/"+encodeURIComponent(bucketName)+"/"+path.split("/").map(encodeURIComponent).join("/");
+   return new Promise(resolve=>{
+    const xhr=new XMLHttpRequest();xhr.open("POST",url);xhr.setRequestHeader("Authorization","Bearer "+data.session.access_token);xhr.setRequestHeader("apikey",config.supabasePublishableKey);xhr.setRequestHeader("x-upsert","false");
+    const form=new FormData();form.append("cacheControl","60");form.append("",new Blob([file],{type:mime}),file.name);
+@@ -91,10 +91,10 @@ export async function prepareClipboardImage(file,FileClass=File){
+  const mime=await verifyTicketImage(file);
+  return new FileClass([file],"Screenshot-"+crypto.randomUUID().slice(0,12)+"."+clipboardTypes[mime],{type:mime,lastModified:Date.now()});
+ }
+-export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initialFiles=[]}={}){
++export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initialFiles=[],validate=validateAttachments,previewFiles=true,hint:hintText=null,onChange=()=>{},removeClass=""}={}){
+  const doc=form.ownerDocument,win=doc.defaultView,editor=form.querySelector("[data-ticket-editor]"),surface=editor?.querySelector(".tp-rich-surface");
+  const panel=doc.createElement("section");panel.className="tp-clipboard-panel";panel.setAttribute("aria-label","Eingefügte Bilder und Dateien");
+- const hint=doc.createElement("small");hint.textContent="Dateien auswählen oder hierher ziehen. Screenshots auch mit STRG + V (Mac: ⌘ + V). Max. 10 MB je Datei, 10 Dateien / 50 MB je Vorgang.";
++ const hint=doc.createElement("small");hint.textContent=hintText||"Dateien auswählen oder hierher ziehen. Screenshots auch mit STRG + V (Mac: ⌘ + V). Max. 10 MB je Datei, 10 Dateien / 50 MB je Vorgang.";
+  panel.tabIndex=0;panel.classList.add("tp-file-drop");
+  const status=doc.createElement("small");status.setAttribute("role","status");
+  const list=doc.createElement("div");list.className="tp-clipboard-grid";
+@@ -111,15 +111,16 @@ export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initia
+    const tile=doc.createElement("div");tile.className="tp-clipboard-tile";
+    if(item.url){const img=doc.createElement("img");img.src=item.url;img.alt="Vorschau: "+item.file.name;img.loading="lazy";tile.append(img);}
+    const label=doc.createElement("span");label.textContent=attachmentIcon(item.file.name)+" "+item.file.name+" · "+attachmentSize(item.file.size);tile.append(label);
+-   const button=doc.createElement("button");button.type="button";button.textContent="Entfernen";button.setAttribute("aria-label",item.file.name+" entfernen");button.onclick=()=>{if(!canChange()||disposed)return;revoke(item);items=items.filter(x=>x!==item);draw();};tile.append(button);list.append(tile);
++   const button=doc.createElement("button");button.type="button";button.className=removeClass;button.textContent="Entfernen";button.setAttribute("aria-label",item.file.name+" entfernen");button.onclick=()=>{if(!canChange()||disposed)return;revoke(item);items=items.filter(x=>x!==item);draw();};tile.append(button);list.append(tile);
+   }
++  onChange();
+  }
+  function stage(file,preview=false){
+   const item={file,url:preview&&typeof win.URL.createObjectURL==="function"?win.URL.createObjectURL(file):null};items.push(item);
+  }
+  for(const file of initialFiles)stage(file,isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));
+  const picker=form.querySelector('[name="attachments"]');
+- function addFiles(files){if(disposed||!canChange()||!files.length)return;if(pending){fail(Error("Bitte laufende Bildprüfung abwarten."));return;}try{validateAttachments([...items.map(x=>x.file),...files]);for(const file of files)stage(file,isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));draw();}catch(err){fail(err);}}
++ function addFiles(files){if(disposed||!canChange()||!files.length)return;if(pending){fail(Error("Bitte laufende Bildprüfung abwarten."));return;}try{validate([...items.map(x=>x.file),...files]);for(const file of files)stage(file,previewFiles&&isTicketImageName(file.name)&&Object.hasOwn(clipboardTypes,file.type));draw();}catch(err){fail(err);}}
+  function picked(){addFiles(Array.from(picker.files||[]));picker.value="";}
+  picker?.addEventListener("change",picked);
+  function drag(e){if(!Array.from(e.dataTransfer?.types||[]).includes("Files"))return;e.preventDefault();e.stopPropagation();if(e.type==="dragover"){e.dataTransfer.dropEffect=canChange()?"copy":"none";panel.classList.toggle("tp-file-drag",canChange());}}
+@@ -144,5 +145,5 @@ export function mountTicketClipboard(form,{fail=()=>{},canChange=()=>true,initia
+   }
+  }
+  form.addEventListener("paste",paste,true);
+- return {get pending(){return pending>0;},files:()=>items.map(x=>x.file),progress({completed,total,file,ratio}){if(disposed)return;progress.hidden=false;progress.value=total?Math.min(1,(completed+ratio)/total):0;status.textContent="Upload: "+completed+" von "+total+" · "+file+(completed===total?" · Fertig":"");},dispose(){if(disposed)return;disposed=true;form.removeEventListener("paste",paste,true);form.removeEventListener("dragover",drag,true);form.removeEventListener("drop",drop,true);picker?.removeEventListener("change",picked);panel.removeEventListener("dragleave",leave);items.forEach(revoke);items=[];panel.remove();}};
++ return {get pending(){return pending>0;},files:()=>items.map(x=>x.file),addFiles,removeFiles(files){const remove=new Set(files);items=items.filter(x=>{if(!remove.has(x.file))return true;revoke(x);return false;});progress.hidden=true;draw();},progress({completed,total,file,ratio}){if(disposed)return;progress.hidden=false;progress.value=total?Math.min(1,(completed+ratio)/total):0;status.textContent="Upload: "+completed+" von "+total+" · "+file+(completed===total?" · Fertig":"");},dispose(){if(disposed)return;disposed=true;form.removeEventListener("paste",paste,true);form.removeEventListener("dragover",drag,true);form.removeEventListener("drop",drop,true);picker?.removeEventListener("change",picked);panel.removeEventListener("dragleave",leave);items.forEach(revoke);items=[];panel.remove();}};
+ }
+diff --git a/cloud/tests/device-attachments-browser.mjs b/cloud/tests/device-attachments-browser.mjs
+new file mode 100644
+index 0000000..00379ee
+--- /dev/null
++++ b/cloud/tests/device-attachments-browser.mjs
+@@ -0,0 +1,108 @@
++import assert from "node:assert/strict";
++import {createServer} from "node:http";
++import {readFile} from "node:fs/promises";
++import {resolve} from "node:path";
++import {chromium,devices} from "playwright";
++const base=resolve("cloud/public");
++const boot=`
++import {createDeviceCenter} from '/it-devices.js';
++const device='10e06619-8373-4296-a0e3-1bcb58aaa44c',user='19e06619-8373-4296-a0e3-1bcb58aaa44c',other='20e06619-8373-4296-a0e3-1bcb58aaa44c';
++const path=device+'/'+other+'/00000000-0000-0000-0000-000000000001-'+btoa('Kollege.txt');
++const saved=new Map([[path,new Blob(['shared'])]]);
++const db={
++ from(table){return {select(){return this},order(){return this},eq(){return this},range(){return {data:table==='tp_it_devices'?[{id:device,name:'Drucker',inventory_number:1001,serial_number:'TEST',status:'in_use'}]:[]}}}},
++ storage:{from(bucket){if(bucket!=='tp-device-attachments')throw Error('wrong bucket');return {
++  async list(prefix){const found=[...saved].filter(([p])=>p.startsWith(prefix+'/'));return {data:prefix===device?
++    [...new Set(found.map(([p])=>p.split('/')[1]))].map(name=>({name,id:null})):
++    found.map(([p,file])=>({name:p.split('/').at(-1),id:p,metadata:{size:file.size},created_at:new Date().toISOString()}))};},
++  async upload(path,file,opts){if(opts.contentType!=='application/octet-stream'||opts.upsert)throw Error('unsafe upload');
++   if(window.failOnce&&file.name.endsWith('.zip')){window.failOnce=false;return {error:Error('test failure')}}saved.set(path,file);return {data:{path}}},
++  async download(path){return {data:saved.get(path)}},
++  async remove(paths){return {data:paths.map(name=>{saved.delete(name);return {name}})}}
++ }}}
++};
++window.failOnce=true;
++const center=createDeviceCenter({db,userId:()=>user,isAdmin:()=>new URLSearchParams(location.search).has('admin'),companies:()=>[],members:()=>[],openTicket(){},notice(){},fail(err){window.failure=String(err)}});
++document.querySelector('main').innerHTML=center.page();await center.open();
++`;
++const server=createServer(async(req,res)=>{
++ const p=new URL(req.url,"http://127.0.0.1").pathname;
++ if(p==="/"){res.setHeader("Content-Type","text/html");return res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/tickets.css"><link rel="stylesheet" href="/it-service.css"><main></main><script type="module" src="/boot.js"></script>');}
++ if(p==="/boot.js"){res.setHeader("Content-Type","application/javascript");return res.end(boot);}
++ if(!/^\/[a-z-]+\.(?:js|css)$/.test(p)){res.statusCode=404;return res.end();}
++ try{const b=await readFile(base+p);res.setHeader("Content-Type",p.endsWith(".js")?"application/javascript":"text/css");res.end(b);}
++ catch{res.statusCode=404;res.end();}
++});
++await new Promise(r=>server.listen(0,"127.0.0.1",r));
++const url="http://127.0.0.1:"+server.address().port;
++const browser=await chromium.launch(process.env.RHT_CHROMIUM_PATH?{executablePath:process.env.RHT_CHROMIUM_PATH,args:["--no-sandbox"]}:{});
++const button=(page,role)=>page.getByRole("button",{name:role,exact:true});
++async function open(page,suffix=""){
++ await page.goto(url+suffix);await button(page,"Details / Tickethistorie").click();
++ await page.getByText("Kollege.txt",{exact:false}).first().waitFor();
++}
++try{
++ const desktop=await browser.newPage({viewport:{width:1180,height:800}});
++ await open(desktop);
++ assert.equal(await button(desktop,"Foto aufnehmen").count(),0);
++ assert.equal(await desktop.getByRole("button",{name:"Löschen Kollege.txt"}).count(),0);
++ assert.equal(await desktop.locator('input[name="attachments"]').getAttribute('accept'),null);
++ const choose=desktop.waitForEvent("filechooser");
++ await button(desktop,"Dateien auswählen").click();
++ await (await choose).setFiles([{name:"Prüfbericht Δ.rtf",mimeType:"application/rtf",buffer:Buffer.from("Datei")},{name:"Test.zip",mimeType:"application/zip",buffer:Buffer.from("data")}]);
++ await button(desktop,"Anhängen").click();
++ await desktop.getByText("1 von 2 Datei(en) angehängt.",{exact:false}).waitFor();
++ assert.equal(await desktop.locator('.tp-clipboard-tile').count(),1);
++ await button(desktop,"Anhängen").click();
++ await desktop.getByText("1 von 1 Datei(en) angehängt.",{exact:false}).waitFor();
++ assert.equal(await desktop.locator(".tp-clipboard-tile").count(),0);
++ const download=desktop.waitForEvent("download");
++ await desktop.getByRole("button",{name:"Herunterladen Prüfbericht Δ.rtf",exact:true}).click();
++ assert.equal((await download).suggestedFilename(),"Prüfbericht Δ.rtf");
++ desktop.once("dialog",d=>d.accept());
++ await desktop.getByRole("button",{name:"Löschen Prüfbericht Δ.rtf",exact:true}).click();
++ await desktop.getByText("Anhang gelöscht.").waitFor();
++ assert.equal(await desktop.getByText("Prüfbericht Δ.rtf",{exact:false}).count(),0);
++ // Files dropped within the attachment form are staged and removable.
++ await desktop.locator(".tp-file-drop").evaluate(el=>{
++  const dt=new DataTransfer();dt.items.add(new File(["x"],"firmware.bin",{type:"application/octet-stream"}));
++  el.dispatchEvent(new DragEvent("drop",{dataTransfer:dt,bubbles:true,cancelable:true}));
++ });
++ await desktop.getByText("firmware.bin",{exact:false}).first().waitFor();
++ await desktop.getByRole("button",{name:"firmware.bin entfernen",exact:true}).click();
++ assert.equal(await desktop.locator(".tp-clipboard-tile").count(),0);
++ await open(desktop,"/?admin");
++ assert.equal(await desktop.getByRole("button",{name:"Löschen Kollege.txt",exact:true}).count(),1);
++ const mobile=await browser.newContext({...devices["iPhone 13"],defaultBrowserType:"chromium"});
++ const mobileBrowser=await mobile.newPage();await open(mobileBrowser);
++ assert.equal(await button(mobileBrowser,"Foto aufnehmen").count(),0);
++ const app=await mobile.newPage();
++ await app.addInitScript(()=>Object.defineProperty(navigator,"standalone",{value:true}));
++ await open(app);
++ await button(app,"Foto aufnehmen").waitFor();
++ assert.equal(await app.locator("[data-device-photo]").getAttribute("capture"),"environment");
++ assert.equal(await app.locator("[data-device-photo]").getAttribute("accept"),"image/*");
++ const camera=app.waitForEvent("filechooser");await button(app,"Foto aufnehmen").click();
++ await (await camera).setFiles({name:"Kamera.HEIC",mimeType:"image/heic",buffer:Buffer.from("test photo")});
++ await button(app,"Anhängen").click();await app.getByRole("button",{name:"Herunterladen Kamera.HEIC",exact:true}).waitFor();
++ const phones=[{userAgent:"Mozilla/5.0 (iPhone) AppleWebKit Mobile",maxTouchPoints:5},
++  {userAgent:"Mozilla/5.0 Android 15 Pixel 9 Mobile",maxTouchPoints:5}];
++ const nonPhones=[{userAgent:"Mozilla/5.0 Android 15 Tablet",maxTouchPoints:5},
++  {userAgent:"Mozilla/5.0 Windows NT 10.0",maxTouchPoints:0},
++  {userAgent:"iPad Mobile Safari",maxTouchPoints:5}];
++ const flags=await app.evaluate(async({phones,nonPhones})=>{
++  const {isSmartphonePwa}=await import("/device-attachments.js");
++  return [...phones,...nonPhones].map(navigator=>isSmartphonePwa({navigator,matchMedia:()=>({matches:true})}));
++ },{phones,nonPhones});
++ assert.deepEqual(flags,[true,true,false,false,false]);
++ await app.addStyleTag({content:"* { transition: none !important }"});
++ for(const theme of [{color:"rgb(255, 156, 218)",raised:"rgb(96, 55, 104)"},{color:"rgb(100, 200, 245)",raised:"rgb(15, 50, 80)"}]){
++  await app.evaluate(t=>{const el=document.querySelector("#tp-device-dialog");el.style.setProperty("--season-ui-accent",t.color);el.style.setProperty("--season-ui-raised",t.raised);},theme);
++  for(const name of ["Foto aufnehmen","Dateien auswählen","Anhängen","Herunterladen Kamera.HEIC","Löschen Kamera.HEIC"]){
++   assert.deepEqual(await button(app,name).evaluate(b=>[getComputedStyle(b).color,getComputedStyle(b).backgroundColor]),[theme.color,theme.raised]);
++  }
++ }
++ assert.equal(await app.locator("#tp-device-dialog").evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
++ assert.equal(await app.evaluate(()=>window.failure),undefined);
++ console.log("Geräteanhänge: beliebige Typen, Mehrfachauswahl und Drag-and-drop, Teilfehler/Wiederholung, Download, Löschen/Rechte, Smartphone-PWA-Kamera und Season-Farben geprüft.");
++}finally{await browser.close();await new Promise(r=>server.close(r));}
