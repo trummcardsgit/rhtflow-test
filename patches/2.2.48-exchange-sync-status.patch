@@ -1,0 +1,95 @@
+diff --git a/cloud/public/exchange-inbox.js b/cloud/public/exchange-inbox.js
+index 731e2d1..863e233 100644
+--- a/cloud/public/exchange-inbox.js
++++ b/cloud/public/exchange-inbox.js
+@@ -1,34 +1,38 @@
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const stamp=new Intl.DateTimeFormat("de-AT",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Vienna"});
+ export function createExchangeInbox({document,db,allowed,openDraft,notice}){
+- let archived=false,version=0,syncing=false;
++ let archived=false,version=0,syncing=false,syncResult=null;
+  const root=()=>document.getElementById("tp-exchange-inbox");
+  function page(){return '<section id="tp-exchange-inbox" class="tp-ticket-panel"><p role="status">E-Mail-Vorschläge werden geladen …</p></section>';}
+  async function open(){
+   const el=root(),token=++version;if(!el||!allowed())return;
+   const live=()=>root()===el&&allowed()&&token===version;
+   const controls='<div class="tp-ticket-head"><div><small>RHTFLOW · TEST</small><h2>E-Mail-Eingang</h2></div><div class="tp-ticket-actions"><button type="button" class="primary" data-mail-sync'+(syncing?" disabled":"")+'>Testordner abrufen</button><button type="button" class="subtle" data-mail-refresh>Aktualisieren</button><button type="button" class="subtle" data-mail-archive>'+ (archived?"Offene Vorschläge":"Verworfene Vorschläge")+'</button></div></div>';
++  const resultMarkup=()=>'<p class="tp-mail-sync-result" data-mail-sync-result role="status"'+(syncResult?"":" hidden")+'>'+esc(syncResult||"")+'</p>';
++  const report=msg=>{syncResult=msg;const result=el.querySelector("[data-mail-sync-result]");if(result){result.hidden=false;result.textContent=msg;}};
+   function bind(){
+    el.querySelector("[data-mail-refresh]").onclick=()=>void open();
+    el.querySelector("[data-mail-archive]").onclick=()=>{archived=!archived;void open();};
+    el.querySelector("[data-mail-sync]").onclick=async()=>{
+     if(!live()||syncing)return;
+     const button=el.querySelector("[data-mail-sync]");
+-    syncing=true;button.disabled=true;button.textContent="Testordner wird abgerufen …";
++    syncing=true;button.disabled=true;button.textContent="Testordner wird abgerufen …";report("TESTSYSTEM wird abgerufen …");
+     try{
+      const r=await db.functions.invoke("rhtflow-test-exchange-sync",{body:{}});
+      if(!allowed()||root()!==el)return;
+      if(r.error){
+       let detail=null;try{detail=await r.error.context?.json();}catch{}
+       const known=["Microsoft-Anmeldung","TESTSYSTEM-Ordner finden","Exchange-Testordner","Datenbank"];
+-      const msg=r.error.context?.status===412?"Bitte mandantenweite Mailrechte aus Entra entfernen und nur Exchange Application RBAC verwenden.":known.includes(detail?.stage)?"Abruf fehlgeschlagen: "+detail.stage+".":r.error.context?.status===503?"Die Testkonfiguration oder der Dienst ist noch nicht verfügbar.":"Testordner konnte nicht abgerufen werden.";
+-      notice(msg);return;
++      const hints={7000215:"Microsoft lehnt den Client-Secret-Wert ab. Bitte den Wert, nicht die Secret-ID, in Supabase hinterlegen.",7000222:"Das Client Secret ist abgelaufen.",700016:"Microsoft findet die App in diesem Tenant nicht."};
++      const hint=hints[Number(detail?.oauthCode)]||(detail?.reason==="folder_missing"?"Der Ordner TESTSYSTEM wurde nicht gefunden.":detail?.reason==="folder_ambiguous"?"Es gibt mehrere Ordner namens TESTSYSTEM.":detail?.upstream===403?"Exchange verweigert den Lesezugriff auf das Testpostfach.":null);
++      const msg=hint||(r.error.context?.status===412?"Bitte mandantenweite Mailrechte aus Entra entfernen und nur Exchange Application RBAC verwenden.":known.includes(detail?.stage)?"Abruf fehlgeschlagen: "+detail.stage+".":r.error.context?.status===503?"Die Testkonfiguration oder der Dienst ist noch nicht verfügbar.":"Testordner konnte nicht abgerufen werden.");
++      report(msg);return;
+      }
+-     if(r.data?.busy)notice("Ein Abruf läuft bereits.");
+-     else if(r.data?.reset)notice("Der Ordnerabgleich wurde zurückgesetzt. Bitte noch einmal abrufen.");
+-     else if(Number.isInteger(r.data?.imported))notice(r.data.imported===0?"Keine neuen Testmails.":r.data.imported+" neue Testmail(s) übernommen.");
+-     else notice("Der Abruf konnte nicht bestätigt werden.");
+-    }catch{if(allowed()&&root()===el)notice("Testordner konnte nicht abgerufen werden.");}
++     if(r.data?.busy)report("Ein Abruf läuft bereits.");
++     else if(r.data?.reset)report("Der Ordnerabgleich wurde zurückgesetzt. Bitte noch einmal abrufen.");
++     else if(Number.isInteger(r.data?.imported))report(r.data.imported===0?"Keine neuen Testmails.":r.data.imported+" neue Testmail(s) übernommen.");
++     else report("Der Abruf konnte nicht bestätigt werden.");
++    }catch{if(allowed()&&root()===el)report("Testordner konnte nicht abgerufen werden.");}
+     finally{syncing=false;if(allowed()&&root()===el)await open();}
+    };
+   }
+@@ -36,7 +40,7 @@ export function createExchangeInbox({document,db,allowed,openDraft,notice}){
+    const r=await db.rpc("tp_exchange_inbox_list",{p_archived:archived});
+    if(!live())return;if(r.error)throw r.error;
+    const rows=Array.isArray(r.data)?r.data:[];
+-   el.innerHTML=controls+'<p class="muted">Nur Vorschläge. Es werden keine E-Mails verschickt, verschoben oder gelöscht.</p>'+
++   el.innerHTML=controls+resultMarkup()+'<p class="muted">Nur Vorschläge. Es werden keine E-Mails verschickt, verschoben oder gelöscht.</p>'+
+     (rows.length?'<div class="tp-mail-list">'+rows.map((m,i)=>{
+      const time=new Date(m.received_at);
+      return '<article class="tp-ticket-card tp-ticket-panel"><div class="tp-ticket-head"><div><h3>'+esc(m.subject)+'</h3><small>'+esc(m.sender||"Unbekannter Absender")+' · '+esc(Number.isFinite(time.getTime())?stamp.format(time):"")+'</small></div><span class="tp-ticket-company">'+esc(m.company_name||"Firma manuell zuordnen")+'</span></div>'+
+@@ -56,7 +60,7 @@ export function createExchangeInbox({document,db,allowed,openDraft,notice}){
+     }catch{if(live())notice("Der E-Mail-Vorschlag konnte nicht bearbeitet werden. Bitte aktualisieren.");}
+     finally{buttons.forEach(x=>x.disabled=false);}
+    });
+-  }catch{if(live()){el.innerHTML=controls+'<p role="alert">E-Mail-Eingang konnte nicht geladen werden. Bitte aktualisieren.</p>';bind();}}
++  }catch{if(live()){el.innerHTML=controls+resultMarkup()+'<p role="alert">E-Mail-Eingang konnte nicht geladen werden. Bitte aktualisieren.</p>';bind();}}
+  }
+- return {page,open,reset:()=>{archived=false;version++;}};
++ return {page,open,reset:()=>{archived=false;syncResult=null;version++;}};
+ }
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index dec5ebd..984a004 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.47";
++const CACHE=CACHE_PREFIX+"v2.2.48";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index 72e1b48..5afd788 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -338,6 +338,7 @@ try{
+   await inbox.getByRole("button",{name:"Testordner abrufen"}).click();
+   await page.waitForFunction(()=>window.calls.some(c=>c.fn==="rhtflow-test-exchange-sync"));
+   await inbox.getByRole("button",{name:"Testordner abrufen"}).waitFor();
++  await inbox.getByText("1 neue Testmail(s) übernommen.",{exact:true}).waitFor();
+ 
+   const mail=inbox.locator("article").filter({hasText:"Etikettendrucker aus Mail"});
+   const unmatched=inbox.locator("article").filter({hasText:"Ohne Firmenzuordnung"});

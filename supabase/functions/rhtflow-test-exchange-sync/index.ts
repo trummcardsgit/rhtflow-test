@@ -51,19 +51,28 @@ Deno.serve(async req => {
   let source="",base="",select="";
   function safeCursor(raw: string): string {
     const u=new URL(raw);
-    if(u.origin!==graph||u.username||u.password||u.hash||decodeURIComponent(u.pathname)!==decodeURIComponent(base+"/delta"))throw Error("Invalid Graph cursor");
-    return u.href;
+    if(u.origin!==graph||u.username||u.password||u.hash)throw Error("Invalid Graph cursor");
+    // Graph emits both slash paths and canonical OData paths such as mailfolders('ID').
+    const path=decodeURIComponent(u.pathname).replace(/\/(users|mailfolders)\('([^']+)'\)/gi,"/$1/$2");
+    const route=/^\/v1\.0\/users\/([^/]+)\/mailfolders\/(.+)\/messages\/delta$/i.exec(path);
+    if(!route||route[2]!==folder||(!u.searchParams.get("$skiptoken")&&!u.searchParams.get("$deltatoken")))throw Error("Invalid Graph cursor");
+    // Keep the opaque query intact, but pin every request to the configured mailbox and folder.
+    return graph+base+"/delta"+u.search;
   }
   async function rpc(name: string,args: object){
     const res=await fetch(project+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:serverKey,Authorization:"Bearer "+serverKey,"Content-Type":"application/json"},body:JSON.stringify(args),signal:AbortSignal.timeout(8000),redirect:"error"});
     if(!res.ok)throw Error("Test database request failed");return await res.json();
   }
-  let locked=false,cursor:string|null=null,imported=0,retrySeconds=0,stage="Datenbank";
+  let locked=false,cursor:string|null=null,imported=0,retrySeconds=0,stage="Datenbank",upstream=0,oauthCode=0,reason="unbekannt";
   const save=(rows:object[],next:string|null,release:boolean)=>rpc("tp_exchange_sync_page",{p_source:source,p_lease:lease,p_mailbox:mailbox,p_messages:rows,p_cursor:next,p_release:release});
   try{
     stage="Microsoft-Anmeldung";
     const token=await fetch("https://login.microsoftonline.com/"+tenant+"/oauth2/v2.0/token",{method:"POST",body:new URLSearchParams({client_id:client,client_secret:credential,grant_type:"client_credentials",scope:graph+"/.default"}),signal:AbortSignal.timeout(8000),redirect:"error"});
-    if(!token.ok)throw Error("Token request failed");
+    if(!token.ok){
+      upstream=token.status;reason="oauth";
+      try{const item=(await token.json()).error_codes?.[0];if(Number.isInteger(item)&&item>0&&item<100000000)oauthCode=item;}catch{}
+      throw Error("Token request failed");
+    }
     const {access_token}=await token.json();
     if(typeof access_token!=="string"||!access_token)throw Error("Missing token");
     // Reject visible Entra-wide mail grants before calling Graph. The Exchange-side scope remains authoritative.
@@ -79,6 +88,7 @@ Deno.serve(async req => {
     const headers={Authorization:"Bearer "+access_token,Prefer:'IdType="ImmutableId", outlook.body-content-type="text", odata.maxpagesize=20'};
     async function readGraph(url:string) {
       const r=await fetch(url,{headers,signal:AbortSignal.timeout(8000),redirect:"error"});
+      upstream=r.status;
       if(r.status===429||r.status===503){
         const val=r.headers.get("Retry-After")??"";
         retrySeconds=Math.max(60,Number(val)||Math.ceil((Date.parse(val)-Date.now())/1000)||60);
@@ -95,12 +105,12 @@ Deno.serve(async req => {
         url.searchParams.set("$select","id,displayName");
         url.searchParams.set("$filter","displayName eq 'TESTSYSTEM'");
         const r=await readGraph(url.href);
-        if(!r.ok)throw Error("Test folder lookup failed");
+        if(!r.ok){reason="folder_http";throw Error("Test folder lookup failed");}
         const data=await r.json();
         if(!Array.isArray(data.value)||data["@odata.nextLink"])throw Error("Ambiguous test folder lookup");
         for(const row of data.value){if(row.displayName===folderName&&typeof row.id==="string"&&validFolder(row.id))matches.add(row.id);}
       }
-      if(matches.size!==1)throw Error("Test folder missing or ambiguous");
+      if(matches.size!==1){reason=matches.size?"folder_ambiguous":"folder_missing";throw Error("Test folder missing or ambiguous");}
       folder=[...matches][0];
     }
     source=mailbox+":"+folder;
@@ -115,13 +125,17 @@ Deno.serve(async req => {
     const started=Date.now();
     for(let i=0;i<3;i++){
       stage="Exchange-Testordner";
+      reason="stored_cursor";
       const r=await readGraph(cursor?safeCursor(cursor):select);
+      reason="delta_response";
       if(r.status===410&&cursor){cursor=null;await save([],null,true);locked=false;return response(200,{imported,reset:true});}
-      if(!r.ok)throw Error("Folder request failed");
+      if(!r.ok){reason="delta_http";throw Error("Folder request failed");}
       const data=await r.json();
       const raw=data["@odata.nextLink"]||data["@odata.deltaLink"];
       if(!Array.isArray(data.value)||data.value.length>50||typeof raw!=="string")throw Error("Invalid Graph result");
+      reason="returned_cursor";
       const next=safeCursor(raw),rows=[];
+      reason="message_body";
       for(const row of data.value){
         if(row["@removed"]||typeof row.id!=="string"||!row.id||row.id.length>2048)continue;
         const received=Date.parse(row.receivedDateTime);
@@ -143,8 +157,9 @@ Deno.serve(async req => {
     }
     return response(200,{imported});
   }catch{
+    console.warn("Exchange TEST import: "+JSON.stringify({stage,upstream,oauthCode,reason}));
     if(locked)try{await save([],cursor,true);}catch{/* Lease expires without advancing the cursor. */}
     if(retrySeconds)return response(429,{error:"Exchange drosselt den Abruf"},{"Retry-After":String(retrySeconds)});
-    return response(502,{error:"Testimport fehlgeschlagen",stage});
+    return response(502,{error:"Testimport fehlgeschlagen",stage,upstream,oauthCode,reason});
   }
 });
