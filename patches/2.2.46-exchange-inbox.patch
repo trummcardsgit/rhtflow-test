@@ -146,10 +146,10 @@ index 02defcc..b622203 100644
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,SCOPE),{cache:"reload"})))).then(()=>self.skipWaiting()));
  });
 diff --git a/cloud/public/tickets.css b/cloud/public/tickets.css
-index 11cacc2..368fcc8 100644
+index 11cacc2..80c3286 100644
 --- a/cloud/public/tickets.css
 +++ b/cloud/public/tickets.css
-@@ -474,3 +474,10 @@ dialog#editor #entry-form{
+@@ -474,3 +474,12 @@ dialog#editor #entry-form{
   .tp-recent-ticket-meta{display:flex;flex-wrap:wrap;gap:5px;text-align:left}
   .tp-recent-tickets .tp-recent-ticket-toggle{min-height:44px}
  }
@@ -160,6 +160,8 @@ index 11cacc2..368fcc8 100644
 +.tp-mail-text p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45dvh;overflow:auto}
 +.tp-mail-list .tp-mail-action{min-height:40px;border:1px solid var(--season-ui-accent-a62,#a76d99)}
 +.tp-mail-list .tp-mail-action.subtle{color:var(--season-ui-text,#fff);background:var(--season-ui-raised,#453152)}
++
++[data-view="mailinbox"][hidden]{display:none!important}
 diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
 index 5cb224a..2d2127b 100644
 --- a/cloud/public/tickets.js
@@ -257,6 +259,65 @@ index 5cb224a..2d2127b 100644
 - return {page,open,reset,poll,setMenuVisible,hasOpenDialog,isChecklistSaving};
 + return {page,open,openMailDraft,reset,poll,setMenuVisible,hasOpenDialog,isChecklistSaving};
  }
+diff --git a/cloud/tests/menu-preferences-smoke.mjs b/cloud/tests/menu-preferences-smoke.mjs
+index e9cfe5e..21bafb8 100644
+--- a/cloud/tests/menu-preferences-smoke.mjs
++++ b/cloud/tests/menu-preferences-smoke.mjs
+@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
+ import {JSDOM} from "jsdom";
+ import {normalizeMenu,moveMenu,visibleMenu,applyMenu,createMenuEditor,normalizeTicketOrder,allowedMenu,memberMenu,topMenu,bindMenuGroups,resetMenuGroups} from "../public/menu-preferences.js";
+ const p=normalizeMenu({menu_order:["tickets","tasks","tickets","unknown"],hidden_items:["settings","admin","bad"]});
+-assert.equal(p.menu_order.length,14);assert.equal(p.menu_order[0],"tickets");assert.deepEqual(p.hidden_items,["settings","admin"]);
++assert.equal(p.menu_order.length,15);assert.equal(p.menu_order[0],"tickets");assert.deepEqual(p.hidden_items,["settings","admin"]);
+ assert.equal(moveMenu(p,"tasks",-1,false).menu_order[0],"tasks");assert.equal(visibleMenu(p,true).includes("settings"),false);assert.deepEqual(visibleMenu({},false),memberMenu);assert.equal(visibleMenu({},true).length,14);assert.equal(visibleMenu({},false).includes("admin"),false);
+ const doc=new JSDOM(readFileSync(new URL("../public/index.html",import.meta.url),"utf8")).window.document;
+ applyMenu(doc,p,true,"tickets");
+@@ -123,3 +123,15 @@ adminEditor.open(saved);doc.getElementById("tp-menu-reset").click();await doc.ge
+ applyMenu(doc,saved,true,"dashboard");assert.equal(visibleMenu(saved,true).length,14);
+ applyMenu(doc,savedHidden,false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="tickets"]').hidden,false);assert.equal(doc.querySelector('#nav [data-menu-group="management"]').hidden,true);
+ console.log("Admin personal menu: main and child visibility, partial groups, persisted preferences, recovery when all hidden, reset, unchanged role authorization and member menu passed");
++
++// The pilot is visible only to TEST admins, regardless of UI preference.
++assert.equal(allowedMenu("mailinbox",true),false);
++globalThis.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://cpycfxolqpidfjbhhsmr.supabase.co"};
++assert.equal(allowedMenu("mailinbox",false),false);
++assert.equal(allowedMenu("mailinbox",true),true);
++assert.equal(visibleMenu({},true).length,15);
++applyMenu(doc,{},true,"mailinbox");
++for(const selector of ['#nav [data-view="mailinbox"]','.bottom-nav [data-view="mailinbox"]'])assert.equal(doc.querySelector(selector).hidden,false);
++globalThis.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://wrong.example"};
++assert.equal(allowedMenu("mailinbox",true),false);
++delete globalThis.TRUMMPLANER_CONFIG;
+diff --git a/cloud/tests/neon-menu-icons-smoke.mjs b/cloud/tests/neon-menu-icons-smoke.mjs
+index 63bf187..2510544 100644
+--- a/cloud/tests/neon-menu-icons-smoke.mjs
++++ b/cloud/tests/neon-menu-icons-smoke.mjs
+@@ -22,9 +22,10 @@ const labels={
+ const views=Object.keys(labels);
+ const desktop=doc.querySelectorAll("#nav button[data-view]");
+ const mobile=doc.querySelectorAll(".bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view]");
+-assert.equal(desktop.length,14,"Nine original sections plus Tickets and Admin");
+-assert.equal(mobile.length,14,"Nine original sections plus mobile Tickets and Admin");
++assert.equal(desktop.length,15,"Desktop menu includes the TEST mail entry");
++assert.equal(mobile.length,15,"Mobile menu includes the TEST mail entry");
+ for(const nav of ["#nav",".bottom-nav"]){
++ assert.ok(doc.querySelector(nav+' button[data-view="mailinbox"]')?.hidden,"Exchange inbox is hidden before authorization");
+  const admin=doc.querySelector(nav+' button[data-view="admin"]'+(nav===".bottom-nav"?' ,#tp-mobile-menu-groups button[data-view="admin"]':''));
+  assert.ok(admin?.hidden,"Admin must be hidden before authorization");
+  assert.ok(doc.querySelector(nav+' button[data-view="tickets"]'),"Ticket menu entry missing");
+diff --git a/cloud/tests/ticket-attachments-smoke.mjs b/cloud/tests/ticket-attachments-smoke.mjs
+index 932ef91..7c43a1f 100644
+--- a/cloud/tests/ticket-attachments-smoke.mjs
++++ b/cloud/tests/ticket-attachments-smoke.mjs
+@@ -21,7 +21,7 @@ assert.equal(canAttach(t,"other",false,[{ticket_id:42,user_id:"other",response:"
+ assert.equal(canAttach({...t,status:"closed"},"user",true,[]),false);
+ assert.equal(canAttach({...t,status:"rejected"},"user",true,[]),false);
+ const src=readFileSync(new URL("../public/tickets.js",import.meta.url),"utf8");
+-assert.ok(src.includes("attachmentPicker,createWithAttachments"));
++assert.match(src,/attachmentPicker,\(f,btn\)=>createWithAttachments\(f,btn,mail,onAdopt\)/);
+ assert.ok(src.includes("await uploadAttachments(bucket,id,u,selected"));
+ console.log("Ticket attachments: file validation, multi-upload, partial failure, permissions and integration passed");
+ 
 diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
 index 773d4d2..a26a16f 100644
 --- a/cloud/tests/ticket-experience-browser.mjs
