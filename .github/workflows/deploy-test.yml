@@ -55,6 +55,9 @@ jobs:
       - name: Apply TEST project collaboration overlay
         working-directory: source
         run: git apply --check ../patches/2.2.53-project-collaboration.patch && git apply ../patches/2.2.53-project-collaboration.patch
+      - name: Apply TEST Battle Pass daily task overlay
+        working-directory: source
+        run: git apply --check ../patches/2.2.54-daily-battle-pass-tasks.patch && git apply ../patches/2.2.54-daily-battle-pass-tasks.patch
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -68,7 +71,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2253-app.js
+          node --check cloud/staging-preview/rht-v2254-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
@@ -76,6 +79,7 @@ jobs:
           npm install --prefix cloud --no-save --no-package-lock --no-audit --no-fund jsdom@26.1.0 playwright@1.58.2 @electric-sql/pglite@0.3.14
           status=0
           node cloud/tests/project-share-db.mjs || status=1
+          node cloud/tests/bp-daily-tasks-db.mjs || status=1
           node cloud/tests/project-delete-smoke.mjs || status=1
           node cloud/tests/task-project-selector-smoke.mjs || status=1
           node cloud/tests/it-service-smoke.mjs || status=1

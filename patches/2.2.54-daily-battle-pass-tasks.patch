@@ -1,0 +1,168 @@
+diff --git a/cloud/public/battlepass.js b/cloud/public/battlepass.js
+index fc80766..7ee7c71 100644
+--- a/cloud/public/battlepass.js
++++ b/cloud/public/battlepass.js
+@@ -4,7 +4,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
+ const n=v=>Math.max(0,Math.floor(Number(v)||0)),num=v=>n(v).toLocaleString("de-AT");
+ const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split("-").reverse().join("."):"–";
+ const rarity={common:"Gewöhnlich",rare:"Selten",epic:"Episch",legendary:"Legendär"};
+-const groups=[["daily","Tagesaufgaben","Reset täglich um 00:00 · Alle 3: +200 BP-XP"],["weekly","Wochenaufgaben","Reset Montag um 00:00 · Alle 3: +750 BP-XP"],["season","Saisonaufgaben","Einmal pro Season"]];
++const groups=[["daily","Tagesaufgaben","Reset täglich um 00:00"],["weekly","Wochenaufgaben","Reset Montag um 00:00"],["season","Saisonaufgaben","Einmal pro Season"]];
+ export function countdownText(startsAt,now=Date.now()){
+  const ms=Math.max(0,Date.parse(startsAt)-now);if(!Number.isFinite(ms))return "–";
+  const mins=Math.ceil(ms/60000);return Math.floor(mins/1440)+" T · "+Math.floor(mins%1440/60)+" Std · "+mins%60+" Min";
+@@ -21,10 +21,18 @@ export function battlePassMarkup(data,ready=true,name="Spieler",expanded=false){
+  }
+  if(!ready||!data?.available)return '<details id="tp-battlepass" class="tp-bp tp-bp-collapse"'+(expanded?' open':'')+'><summary class="tp-bp-compact"><strong>Battle Pass</strong></summary><p>'+(ready?"Keine aktive Season verfügbar.":"Fortschritt wird geladen oder ist gerade nicht verfügbar.")+'</p></details>';
+  const max=Math.min(30,Math.max(1,n(data.level_count)||30)),rate=n(data.xp_per_level)||1000,total=max*rate,seasonName=esc(data.name||'Vice City'),level=Math.min(max,n(data.level)),xp=n(data.xp),part=level===max?rate:xp%rate,rewards=Array.isArray(data.rewards)?data.rewards:[],goals=Array.isArray(data.challenges)?data.challenges:[];
++ const challenges=(list,k,reset)=>{
++  if(k==="season")return '<small>'+reset+'</small>'+list.map(task).join("");
++  const bonus=n(k==="daily"?data.daily_bonus??200:data.weekly_bonus??750);
++  const extra=k==="daily"?list.filter(g=>String(g.code).startsWith("extra:")):[];
++  const base=extra.length?list.filter(g=>!String(g.code).startsWith("extra:")):list;
++  const summary='<small>'+reset+(bonus?' · '+(extra.length?'Alle '+base.length+' Basisziele':'Alle '+base.length)+': +'+num(bonus)+' BP-XP':'')+'</small>';
++  return summary+(extra.length?'<h4 class="tp-bp-hint">Basisziele</h4>':'')+base.map(task).join("")+(extra.length?'<h4 class="tp-bp-hint">Extraziele</h4>'+extra.map(task).join(""):'');
++ };
+  const next=rewards.find(r=>n(r.level)===level+1);
+  const reward=(r,collection=false)=>{const l=n(r.level),unlocked=r.unlocked===true&&l<=level,rar=Object.hasOwn(rarity,r.rarity)?r.rarity:"common";return '<article class="tp-bp-reward '+rar+(unlocked?' unlocked':' locked')+'"><small>STUFE '+l+' · '+rarity[rar]+'</small>'+(r.kind==="Visitenkarte"?callingCardMarkup(name,{banner:r}):rewardArtwork(r))+'<strong>'+esc(r.name)+'</strong><small>'+esc(battlePassRewardKindLabel(r.kind))+'</small><span class="tp-bp-unlock">'+(unlocked?'✓ Freigeschaltet':'🔒 Gesperrt')+'</span></article>';};
+  const task=g=>{const goal=Math.max(1,n(g.goal)),count=Math.min(goal,n(g.progress)),earned=g.earned===true;return '<div class="tp-bp-task'+(earned?' done':'')+'"><span class="tp-bp-task-icon" aria-hidden="true">'+(earned?'✓':'◇')+'</span><div><strong>'+esc(g.label)+'</strong><progress aria-label="'+esc(g.label)+'" max="'+goal+'" value="'+count+'"></progress><small>'+count+' / '+goal+'</small></div><span class="tp-bp-task-xp">+'+num(g.xp)+' BP-XP'+(earned?'<small>Erhalten</small>':'')+'</span></div>';};
+- return '<details id="tp-battlepass" class="tp-bp tp-bp-collapse"'+(expanded?' open':'')+'><summary class="tp-bp-compact"><div><small>SEASON '+String(n(data.season_id)).padStart(2,"0")+' · '+seasonName+'</small><strong>Battle Pass</strong></div><div class="tp-bp-compact-progress"><span>Stufe '+level+' / '+max+' · '+num(Math.min(xp,total))+' BP-XP</span><progress aria-label="Battle-Pass-Gesamtfortschritt" max="'+total+'" value="'+Math.min(xp,total)+'"></progress></div><span class="tp-bp-compact-chevron" aria-hidden="true">⌄</span></summary><div class="tp-bp-hero"><div class="tp-bp-season"><small>RHTFLOW · SEASON '+String(n(data.season_id)).padStart(2,"0")+'</small><h2>'+seasonName+'</h2><span class="tp-bp-subtitle">BATTLE PASS</span></div>'+openInventoryButton+'<div class="tp-bp-countdown"><b>'+(data.active?num(data.days_left)+' Tage':'Season beendet')+'</b><small>'+date(data.starts)+' – '+date(data.ends)+'</small></div><div class="tp-bp-rank"><strong>STUFE '+level+' / '+max+'</strong><span>'+num(Math.min(xp,total))+' / '+num(total)+' BP-XP</span></div><progress class="tp-bp-progress" aria-label="Fortschritt zur nächsten Stufe" max="'+rate+'" value="'+part+'"></progress><small>'+(level===max?'★ Season abgeschlossen!':num(part)+' / '+num(rate)+' BP-XP · Nächste Belohnung: '+esc(next?.name||'–'))+'</small></div><details class="tp-bp-section" data-bp-section="rewards" open><summary><strong>Belohnungen</strong><span>'+level+' / '+max+'</span></summary><div class="tp-bp-track">'+rewards.map(r=>reward(r)).join("")+'</div><small class="tp-bp-hint">Automatische Freischaltung · Im Inventar ausrüsten</small></details><details class="tp-bp-section" data-bp-section="missions" open><summary><strong>Herausforderungen</strong><span>BP-XP</span></summary>'+groups.map(([k,label,reset])=>{const list=goals.filter(g=>g.period===k);if(!list.length)return "";return '<div class="tp-bp-group"><div class="tp-bp-group-head"><b>'+label+'</b><span>'+list.filter(g=>g.earned).length+' / '+list.length+'</span></div><small>'+(k==='daily'?'Reset täglich um 00:00 · Bonus +'+num(data.daily_bonus??200)+' BP-XP':k==='weekly'?'Reset Montag · Bonus +'+num(data.weekly_bonus??750)+' BP-XP':reset)+'</small>'+list.map(task).join("")+'</div>';}).join("")+'<p class="tp-bp-hint">Nur Battle-Pass-XP. Karriere-XP bleiben unverändert. Aufgaben nur erledigen, wenn sie fachlich sinnvoll sind.</p></details><details class="tp-bp-section" data-bp-section="collection"><summary><strong>Meine Sammlung</strong><span>'+level+' freigeschaltet</span></summary>'+openInventoryButton+''+(level?'<div class="tp-bp-collection">'+rewards.filter(r=>r.unlocked===true&&n(r.level)<=level).map(r=>reward(r,true)).join("")+'</div>':'<p>Noch keine Belohnung freigeschaltet.</p>')+'</details>'+((data.archive||[]).length?'<details class="tp-bp-section"><summary>Season-Archiv</summary>'+data.archive.map(h=>'<p>'+esc(h.name)+' · Stufe '+n(h.level)+' / '+n(h.level_count)+'</p>').join('')+'</details>':'')+'</details>';
++ return '<details id="tp-battlepass" class="tp-bp tp-bp-collapse"'+(expanded?' open':'')+'><summary class="tp-bp-compact"><div><small>SEASON '+String(n(data.season_id)).padStart(2,"0")+' · '+seasonName+'</small><strong>Battle Pass</strong></div><div class="tp-bp-compact-progress"><span>Stufe '+level+' / '+max+' · '+num(Math.min(xp,total))+' BP-XP</span><progress aria-label="Battle-Pass-Gesamtfortschritt" max="'+total+'" value="'+Math.min(xp,total)+'"></progress></div><span class="tp-bp-compact-chevron" aria-hidden="true">⌄</span></summary><div class="tp-bp-hero"><div class="tp-bp-season"><small>RHTFLOW · SEASON '+String(n(data.season_id)).padStart(2,"0")+'</small><h2>'+seasonName+'</h2><span class="tp-bp-subtitle">BATTLE PASS</span></div>'+openInventoryButton+'<div class="tp-bp-countdown"><b>'+(data.active?num(data.days_left)+' Tage':'Season beendet')+'</b><small>'+date(data.starts)+' – '+date(data.ends)+'</small></div><div class="tp-bp-rank"><strong>STUFE '+level+' / '+max+'</strong><span>'+num(Math.min(xp,total))+' / '+num(total)+' BP-XP</span></div><progress class="tp-bp-progress" aria-label="Fortschritt zur nächsten Stufe" max="'+rate+'" value="'+part+'"></progress><small>'+(level===max?'★ Season abgeschlossen!':num(part)+' / '+num(rate)+' BP-XP · Nächste Belohnung: '+esc(next?.name||'–'))+'</small></div><details class="tp-bp-section" data-bp-section="rewards" open><summary><strong>Belohnungen</strong><span>'+level+' / '+max+'</span></summary><div class="tp-bp-track">'+rewards.map(r=>reward(r)).join("")+'</div><small class="tp-bp-hint">Automatische Freischaltung · Im Inventar ausrüsten</small></details><details class="tp-bp-section" data-bp-section="missions" open><summary><strong>Herausforderungen</strong><span>BP-XP</span></summary>'+groups.map(([k,label,reset])=>{const list=goals.filter(g=>g.period===k);if(!list.length)return "";return '<div class="tp-bp-group"><div class="tp-bp-group-head"><b>'+label+'</b><span>'+list.filter(g=>g.earned).length+' / '+list.length+'</span></div>'+challenges(list,k,reset)+'</div>';}).join("")+'<p class="tp-bp-hint">Nur Battle-Pass-XP. Karriere-XP bleiben unverändert. Aufgaben nur erledigen, wenn sie fachlich sinnvoll sind.</p></details><details class="tp-bp-section" data-bp-section="collection"><summary><strong>Meine Sammlung</strong><span>'+level+' freigeschaltet</span></summary>'+openInventoryButton+''+(level?'<div class="tp-bp-collection">'+rewards.filter(r=>r.unlocked===true&&n(r.level)<=level).map(r=>reward(r,true)).join("")+'</div>':'<p>Noch keine Belohnung freigeschaltet.</p>')+'</details>'+((data.archive||[]).length?'<details class="tp-bp-section"><summary>Season-Archiv</summary>'+data.archive.map(h=>'<p>'+esc(h.name)+' · Stufe '+n(h.level)+' / '+n(h.level_count)+'</p>').join('')+'</details>':'')+'</details>';
+ }
+ export async function readBattlePass(db){const {data,error}=await db.rpc("tp_sync_battlepass");if(error)throw error;return data;}
+ export function replaceBattlePassTile(document,data,ready,name="Spieler"){
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 9342abb..21de636 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.53";
++const CACHE=CACHE_PREFIX+"v2.2.54";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/tests/bp-daily-tasks-db.mjs b/cloud/tests/bp-daily-tasks-db.mjs
+new file mode 100644
+index 0000000..7958ff3
+--- /dev/null
++++ b/cloud/tests/bp-daily-tasks-db.mjs
+@@ -0,0 +1,117 @@
++import {JSDOM} from "jsdom";
++import {battlePassMarkup} from "../public/battlepass.js";
++import {PGlite} from "@electric-sql/pglite";
++import {readFileSync} from "node:fs";
++import assert from "node:assert/strict";
++const db=new PGlite(), dbSql=q=>db.exec(q), run=async(q,args)=> (await db.query(q,args)).rows;
++const A="11111111-1111-4111-8111-111111111111", B="22222222-2222-4222-8222-222222222222", C="33333333-3333-4333-8333-333333333333", D="44444444-4444-4444-8444-444444444444", P="55555555-5555-4555-8555-555555555555", F="66666666-6666-4666-8666-666666666666", T="77777777-7777-4777-8777-777777777777", H="88888888-8888-4888-8888-888888888888", W="99999999-9999-4999-8999-999999999999", Q="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
++await dbSql(`
++create role authenticated; create role anon;
++create schema auth; create schema tp_private; create schema storage;
++grant usage on schema auth,tp_private,storage to authenticated;
++create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
++create table public.tp_members(user_id uuid primary key,active boolean not null);
++insert into public.tp_members values ('${A}',true),('${B}',true),('${C}',true),('${D}',false);
++create function tp_private.enterprise_member() returns boolean language sql stable security definer as $$
++ select current_setting('app.mfa',true)='yes' and exists(select from public.tp_members where user_id=auth.uid() and active);
++$$;
++create table public.tp_projects(id uuid primary key, owner_id uuid default auth.uid(), company_id uuid not null, unique(id,company_id,owner_id),unique(id,owner_id));
++create table public.tp_entries(id uuid primary key, owner_id uuid default auth.uid(), company_id uuid not null, project_id uuid, kind text default 'task',priority text default 'normal',status text default 'open',work_category text default 'IT',title text not null,description text default '',due_at timestamptz,updated_at timestamptz default now(), unique(id,owner_id),
++ constraint tp_entries_project_same_company_owner_fk foreign key(project_id,company_id,owner_id) references public.tp_projects(id,company_id,owner_id) on delete set null(project_id));
++create table public.tp_documents(id uuid primary key,owner_id uuid default auth.uid(), project_id uuid, entry_id uuid, storage_path text unique,
++ constraint tp_docs_project_owner_fk foreign key(project_id,owner_id) references public.tp_projects(id,owner_id) on delete set null(project_id),foreign key(entry_id,owner_id) references public.tp_entries(id,owner_id) on delete set null(entry_id));
++create table public.tp_attachments(id uuid primary key,owner_id uuid default auth.uid(), project_id uuid, entry_id uuid, storage_path text unique,
++ constraint tp_attach_project_owner_fk foreign key(project_id,owner_id) references public.tp_projects(id,owner_id) on delete cascade,foreign key(entry_id,owner_id) references public.tp_entries(id,owner_id) on delete cascade);
++create table storage.objects(name text primary key,owner_id text,bucket_id text);
++alter table storage.objects enable row level security;
++grant select on storage.objects to authenticated;
++create policy old_storage on storage.objects for select to authenticated using (owner_id=auth.uid()::text);
++create policy old_storage_mfa on storage.objects as restrictive for select to authenticated using (tp_private.enterprise_member());
++insert into public.tp_projects values ('${P}','${A}','${F}');
++insert into public.tp_entries(id,owner_id,company_id,project_id,kind,title) values ('${T}','${A}','${F}','${P}','task','Task'),('${H}','${A}','${F}',null,'note','Private note');
++insert into public.tp_attachments(id,owner_id,project_id,storage_path) values ('${H}','${A}','${P}','${A}/files/project.pdf');
++insert into public.tp_attachments(id,owner_id,entry_id,storage_path) values ('${W}','${A}','${T}','${A}/files/task.pdf');
++insert into public.tp_documents(id,owner_id,project_id,storage_path) values ('${W}','${A}','${P}','${A}/docs/${W}.docx');
++insert into storage.objects values ('${A}/files/project.pdf','${A}','tp-private-files'),('${A}/files/task.pdf','${A}','tp-private-files'),
++ ('${A}/files/unlinked.pdf','${A}','tp-private-files'),('${A}/docs/${W}.docx','${A}','tp-private-files'),('unrelated','${C}','tp-private-files');`);
++for(const table of ["tp_projects","tp_entries","tp_documents","tp_attachments"]){
++ await dbSql(`alter table public.${table} enable row level security;
++ grant select,insert,update,delete on ${table} to authenticated;
++ create policy own on ${table} for all to authenticated using (owner_id=auth.uid()) with check(owner_id=auth.uid());
++ create policy mfa on ${table} as restrictive for all to authenticated using (tp_private.enterprise_member()) with check (tp_private.enterprise_member());`);
++}
++await dbSql(readFileSync(process.env.RHTFLOW_PROJECT_MIGRATION||new URL("../../../migrations/202612040001_project_collaboration.sql",import.meta.url),"utf8"));
++const who=(u,mfa="yes")=>dbSql(`set role authenticated;set app.uid='${u}';set app.mfa='${mfa}';`);
++const change=(next,old)=>run("select tp_project_share_members($1,$2,$3) as list",[P,next,old]);
++await dbSql(`
++create table auth.users(id uuid primary key);
++insert into auth.users select user_id from tp_members;
++create table public.tp_ticket_events(actor_id uuid, kind text, ticket_id bigint, created_at timestamptz default now());
++create table public.tp_game_xp_events(owner_id uuid, entry_id uuid, awarded_at timestamptz default now(), primary key(owner_id,entry_id));
++create function public.tp_game_reward_task() returns trigger language plpgsql security definer as $$
++begin insert into public.tp_game_xp_events(owner_id,entry_id) values(new.owner_id,new.id) on conflict do nothing;return new;end $$;
++create trigger tp_game_reward_on_completion after insert or update of status,kind on public.tp_entries
++for each row when(new.kind='task' and new.status='done') execute function public.tp_game_reward_task();
++create table tp_private.bp_seasons(id integer primary key,name text,starts date,ends date,published boolean,enabled boolean,
++ level_count int default 30,xp_per_level int default 1000,daily_bonus int default 200,weekly_bonus int default 750,pause_ranges tstzmultirange default '{}');
++insert into tp_private.bp_seasons(id,name,starts,ends,published,enabled)
++values (1,'Winter Royale',(now() at time zone 'Europe/Vienna')::date-2,(now() at time zone 'Europe/Vienna')::date+5,true,true);
++create table tp_private.bp_missions(season_id integer,period_kind text,code text,label text,goal integer,xp integer,metric text);
++insert into tp_private.bp_missions values
++(1,'daily','comment','Ticket kommentieren',1,200,'comment'),(1,'daily','task','Aufgabe erledigen',1,200,'task'),(1,'daily','action','Ticket bearbeiten',1,200,'action'),
++(1,'weekly','task','Wochenziel',3,750,'task'),(1,'season','days','Saisonziel',12,1500,'days');
++create table tp_private.bp_claims(season_id integer,owner_id uuid,period_kind text,period_start date,code text,xp int,primary key(season_id,owner_id,period_kind,period_start,code));
++create table tp_private.bp_rewards(season_id int,art text,level int,name text,kind text,rarity text,glyph text);
++insert into tp_private.bp_claims values(1,'${B}','daily',(now() at time zone 'Europe/Vienna')::date-1,'bonus',200);
++`);
++const runtime=readFileSync(new URL("../backend/bp-runtime-editor-production.sql",import.meta.url),"utf8");
++const plainRuntime=runtime.slice(runtime.indexOf("CREATE OR REPLACE FUNCTION tp_private.bp_challenges"),runtime.indexOf("-- Existing seasons support"));
++await dbSql(plainRuntime);
++const syncStart=runtime.indexOf("CREATE OR REPLACE FUNCTION public.tp_sync_battlepass()");
++assert.ok(syncStart>=0);
++await dbSql(runtime.slice(syncStart,runtime.indexOf("end $function$;",syncStart)+"end $function$;".length));
++await dbSql(readFileSync(process.env.RHTFLOW_DAILY_BP_MIGRATION||new URL("../../../migrations/202612050001_daily_battle_pass_tasks.sql",import.meta.url),"utf8"));
++const read=async()=> (await run("select public.tp_sync_battlepass() payload"))[0].payload;
++const m=(data,code)=>data.challenges.find(x=>x.period==='daily'&&x.code===code);
++const edit=async(id,status,due)=> {
++ const [{updated_at}]=await run("select updated_at::text from tp_entries where id=$1",[id]);
++ return run("select tp_project_edit_task($1,$2,'Team edit','','normal',$3,'IT',$4)",[id,updated_at,status,due]);
++};
++await who(A);await change([B],[]);
++await who(C);await assert.rejects(run("select tp_project_edit_task($1,now(),'No','','normal','done','IT',null)",[T]),/Kein Projektzugriff/);
++await who(B);assert.equal((await read()).challenges.filter(x=>x.period==='daily').length,6);
++assert.equal((await read()).xp,200);
++await assert.rejects(run("select count(*) from tp_private.bp_daily_task_events"),/permission denied/);
++await edit(T,"open","2027-01-03T11:00:00Z");
++assert.equal(m(await read(),"extra:project_plan").earned,true);
++await edit(T,"done","2027-01-03T11:00:00Z");
++assert.equal(m(await read(),"extra:project_done").earned,true);
++await edit(T,"open",null);
++await edit(T,"open","2027-01-04T11:00:00Z");
++await edit(T,"done","2027-01-04T11:00:00Z");
++await run("insert into tp_entries(id,company_id,title,status) values($1,$2,'Eigene Aufgabe','done')",[Q,F]);
++assert.equal(m(await read(),"extra:personal_done").earned,true);
++await who(A);assert.equal(m(await read(),"extra:project_plan").earned,false);
++assert.equal(m(await read(),"extra:project_done").earned,false);
++await dbSql("reset role");
++await run("insert into tp_ticket_events(actor_id,kind,ticket_id) values($1,'comment',12),($1,'accepted',13)",[B]);
++await who(B);const out=await read();
++assert.equal(out.xp,1300); // 200 carried forward + 600 normal + 200 bonus + 300 new
++assert.equal((await read()).xp,1300);
++const d=new JSDOM(battlePassMarkup(out,true,"Test",true)).window.document;
++const daily=d.querySelector(".tp-bp-group");
++assert.equal(daily.querySelectorAll(".tp-bp-task").length,6);
++assert.match(daily.textContent,/Alle 3 Basisziele: \+200 BP-XP/);
++assert.match(daily.textContent,/Extraziele/);
++assert.match(daily.textContent,/6 \/ 6/);
++await dbSql("reset role");
++const events=await run("select code,actor_id from tp_private.bp_daily_task_events order by code");
++assert.deepEqual(events,[{code:"extra:personal_done",actor_id:B},{code:"extra:project_done",actor_id:B},{code:"extra:project_plan",actor_id:B}]);
++const tomorrow=await run("select progress from tp_private.bp_challenges($1,1,now()+interval '1 day') where period_start=(now() at time zone 'Europe/Vienna')::date+1 and code like 'extra:%'",[B]);
++assert.deepEqual(tomorrow,[{progress:0},{progress:0},{progress:0}]);
++const yesterday=await run("select code from tp_private.bp_challenges($1,1,now()) where period_start=(now() at time zone 'Europe/Vienna')::date-1 and period_kind='daily' and code like 'extra:%'",[B]);
++assert.equal(yesterday.length,0);
++await dbSql("update tp_private.bp_seasons set pause_ranges=tstzmultirange(tstzrange(now()-interval '1 hour',now()+interval '1 hour'))");
++assert.deepEqual((await run("select progress from tp_private.bp_challenges($1,1,now()) where code like 'extra:%'",[B])).map(x=>x.progress),[0,0,0]);
++await db.close();
++console.log("Six daily goals; actor attribution, permission isolation, no repeat credits, midnight reset, old XP, unchanged bonus and rendered dashboard verified.");
