@@ -1,0 +1,126 @@
+diff --git a/cloud/public/battlepass.js b/cloud/public/battlepass.js
+index 7ee7c71..a7c0dd9 100644
+--- a/cloud/public/battlepass.js
++++ b/cloud/public/battlepass.js
+@@ -24,6 +24,11 @@ export function battlePassMarkup(data,ready=true,name="Spieler",expanded=false){
+  const challenges=(list,k,reset)=>{
+   if(k==="season")return '<small>'+reset+'</small>'+list.map(task).join("");
+   const bonus=n(k==="daily"?data.daily_bonus??200:data.weekly_bonus??750);
++  if(k==="daily"&&list.some(g=>String(g.code).startsWith("pool:"))){
++   const personal=list.filter(g=>!String(g.code).startsWith("pool:project_"));
++   const projects=list.filter(g=>String(g.code).startsWith("pool:project_"));
++   return '<small>6 wechselnde Ziele · Neue Auswahl täglich um 00:00'+(bonus?' · 3 beliebige Ziele: +'+num(bonus)+' BP-XP':'')+'</small><h4 class="tp-bp-hint">Aufgaben und Tickets</h4>'+personal.map(task).join("")+'<h4 class="tp-bp-hint">Projektaufgaben</h4>'+projects.map(task).join("");
++  }
+   const extra=k==="daily"?list.filter(g=>String(g.code).startsWith("extra:")):[];
+   const base=extra.length?list.filter(g=>!String(g.code).startsWith("extra:")):list;
+   const summary='<small>'+reset+(bonus?' · '+(extra.length?'Alle '+base.length+' Basisziele':'Alle '+base.length)+': +'+num(bonus)+' BP-XP':'')+'</small>';
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 21de636..0e182a5 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.54";
++const CACHE=CACHE_PREFIX+"v2.2.55";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/tests/bp-daily-rotation-db.mjs b/cloud/tests/bp-daily-rotation-db.mjs
+new file mode 100644
+index 0000000..f29ce52
+--- /dev/null
++++ b/cloud/tests/bp-daily-rotation-db.mjs
+@@ -0,0 +1,70 @@
++import assert from "node:assert/strict";
++import {readFileSync} from "node:fs";
++import {JSDOM} from "jsdom";
++import {battlePassMarkup} from "../public/battlepass.js";
++
++export async function checkRotation({dbSql,run,read,who,A,B,Q}){
++ await dbSql(readFileSync(process.env.RHTFLOW_DAILY_ROTATION_MIGRATION||new URL("../../../migrations/202612050002_daily_battle_pass_rotation.sql",import.meta.url),"utf8"));
++ const [{total,labels,lanes}]=await run("select count(*)::int total,count(distinct label)::int labels,count(distinct lane)::int lanes from tp_private.bp_daily_pool");
++ assert.deepEqual([total,labels,lanes],[80,80,8]);
++ const picks=await run(`select q.d::date::text date,array_agg(p.code order by p.code) codes
++  from generate_series(timestamp '2027-01-01',timestamp '2027-12-31',interval '1 day') q(d)
++  cross join lateral tp_private.bp_daily_pick(q.d::date) p group by q.d order by q.d`);
++ assert.equal(picks.length,365);
++ const seen=new Set();
++ for(const [i,pick] of picks.entries()){
++  assert.equal(pick.codes.length,6);
++  assert.equal(pick.codes.filter(x=>x.startsWith("pool:project_")).length,2);
++  assert.equal(new Set(pick.codes).size,6);
++  if(i)assert.ok(pick.codes.every(code=>!picks[i-1].codes.includes(code)));
++  pick.codes.forEach(x=>seen.add(x));
++ }
++ assert.equal(seen.size,80);
++ // Today retains the previous layout and the points earned so far.
++ await who(B);const old=await read();assert.equal(old.xp,1300);
++ assert.ok(old.challenges.some(x=>x.code==="extra:project_done"));
++ await dbSql("reset role");
++ // Make rotation effective now in this synthetic fixture. Exercise actual RPC with
++ // four earned goals in one sync, ensuring a three-goal bonus is still attributed.
++ await dbSql(`update tp_private.bp_daily_rotation set starts=(now() at time zone 'Europe/Vienna')::date;
++  update tp_private.bp_seasons set starts=(now() at time zone 'Europe/Vienna')::date-2;
++  delete from tp_private.bp_claims where code='bonus' and period_start=(now() at time zone 'Europe/Vienna')::date;
++  delete from tp_private.bp_daily_task_events;
++  insert into public.tp_tickets values (12,1,'IT','high'),(13,2,'Softline','high');
++  update public.tp_ticket_events set kind='comment';
++  insert into public.tp_ticket_events(actor_id,kind,ticket_id) select '${B}',k,t from unnest(array['created','accepted','closed','description_edited','comment']) k cross join unnest(array[12,13]) t;
++  insert into tp_private.bp_daily_task_events(entry_id,code,actor_id,category,priority,due_at)
++  select gen_random_uuid(),'extra:'||k,'${B}',cat,p,d from unnest(array['personal_done','personal_plan','project_done','project_plan']) k
++  cross join unnest(array['IT','Softline','Sonstiges']) cat cross join unnest(array['high','normal']) p
++  cross join unnest(array[now()-interval '10 minutes', now()+interval '10 minutes',now()+interval '1 day',null]) d;
++  select set_config('app.uid','${B}',false);`);
++ const base=await read();
++ const daily=base.challenges.filter(x=>x.period==='daily');
++ assert.equal(daily.length,6);
++ assert.ok(daily.every(x=>x.code.startsWith("pool:")));
++ assert.ok(daily.filter(x=>x.earned).length>=4);
++ assert.equal((await run("select count(*)::int n from tp_private.bp_claims where code='bonus' and period_start=(now() at time zone 'Europe/Vienna')::date"))[0].n,1);
++ assert.equal((await read()).xp,base.xp);
++ const d=new JSDOM(battlePassMarkup(base,true,"Test",true)).window.document;
++ assert.equal(d.querySelectorAll(".tp-bp-group:first-of-type .tp-bp-task").length,6);
++ assert.match(d.body.textContent,/3 beliebige Ziele: \+200 BP-XP/);
++ assert.match(d.body.textContent,/Projektaufgaben/);
++ await who(A);const other=await read();
++ assert.deepEqual(other.challenges.filter(x=>x.period==='daily').map(x=>x.code),daily.map(x=>x.code));
++ assert.ok(other.challenges.filter(x=>x.period==='daily').every(x=>!x.earned));
++ await assert.rejects(run("select * from tp_private.bp_daily_pool"),/permission denied/);
++ await dbSql("reset role");
++ const picksNext=await run(`select code,progress from tp_private.bp_challenges($1,1,now()+interval '1 day') where period_kind='daily' and period_start=(now() at time zone 'Europe/Vienna')::date+1`,[B]);
++ assert.equal(picksNext.length,6);
++ assert.ok(picksNext.every(x=>x.progress===0&&!daily.some(y=>y.code===x.code)));
++ await who(B);
++ const nowPlan=`select id from tp_entries where id=$1`;
++ assert.equal((await run(nowPlan,[Q])).length,1);
++ const id="aaaaaaaa-bbbb-4333-8444-eeeeeeeeeeee";
++ await run("insert into tp_entries(id,company_id,title,status,due_at) select $1,company_id,'Plan','open',now()+interval '1 day' from tp_entries where id=$2",[id,Q]);
++ await run("update tp_entries set due_at=null where id=$1",[id]);
++ await run("update tp_entries set due_at=now()+interval '2 days' where id=$1",[id]);
++ await dbSql("reset role");
++ assert.deepEqual(await run("select code,actor_id,category from tp_private.bp_daily_task_events where entry_id=$1",[id]),[{code:"extra:personal_plan",actor_id:B,category:"IT"}]);
++ console.log("80 unique pool goals; 365 stable six-card draws, no adjacent repetition, 4 non-project / 2 project, old XP, no duplicate awards, rotation bonus and actor isolation.");
++}
+diff --git a/cloud/tests/bp-daily-tasks-db.mjs b/cloud/tests/bp-daily-tasks-db.mjs
+index 7958ff3..4ce486a 100644
+--- a/cloud/tests/bp-daily-tasks-db.mjs
++++ b/cloud/tests/bp-daily-tasks-db.mjs
+@@ -46,6 +46,7 @@ const change=(next,old)=>run("select tp_project_share_members($1,$2,$3) as list"
+ await dbSql(`
+ create table auth.users(id uuid primary key);
+ insert into auth.users select user_id from tp_members;
++create table public.tp_tickets(id bigint primary key, company_id bigint, work_category text, priority text);
+ create table public.tp_ticket_events(actor_id uuid, kind text, ticket_id bigint, created_at timestamptz default now());
+ create table public.tp_game_xp_events(owner_id uuid, entry_id uuid, awarded_at timestamptz default now(), primary key(owner_id,entry_id));
+ create function public.tp_game_reward_task() returns trigger language plpgsql security definer as $$
+@@ -113,5 +114,9 @@ const yesterday=await run("select code from tp_private.bp_challenges($1,1,now())
+ assert.equal(yesterday.length,0);
+ await dbSql("update tp_private.bp_seasons set pause_ranges=tstzmultirange(tstzrange(now()-interval '1 hour',now()+interval '1 hour'))");
+ assert.deepEqual((await run("select progress from tp_private.bp_challenges($1,1,now()) where code like 'extra:%'",[B])).map(x=>x.progress),[0,0,0]);
++if(process.env.RHTFLOW_DAILY_ROTATION_CHECK==="1"){
++ await dbSql("update tp_private.bp_seasons set pause_ranges='{}'");
++ await (await import("./bp-daily-rotation-db.mjs")).checkRotation({dbSql,run,read,who,A,B,Q});
++}
+ await db.close();
+ console.log("Six daily goals; actor attribution, permission isolation, no repeat credits, midnight reset, old XP, unchanged bonus and rendered dashboard verified.");
