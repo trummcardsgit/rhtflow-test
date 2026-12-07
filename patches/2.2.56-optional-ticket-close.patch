@@ -1,0 +1,139 @@
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 0e182a5..9f9b1df 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.55";
++const CACHE=CACHE_PREFIX+"v2.2.56";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
+index 321703b..7b7e983 100644
+--- a/cloud/public/tickets.js
++++ b/cloud/public/tickets.js
+@@ -450,19 +450,19 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+    const t=data?.tickets.find(x=>String(x.id)===String(id));
+    if(!t||t.status!=="accepted"||!(t.assignee_id===uid()||isAdmin()))return;
+    dialog("Ticket abschließen",'<p class="muted">'+esc(company(t.company_id))+' · '+esc(t.title)+'</p>'+workCategoryBadge(t.work_category)+
+-    '<label>Lösungsbeschreibung *<textarea name="message" required maxlength="20000" rows="6"></textarea></label>'+
++    '<label><span data-ticket-close-label>Lösungsbeschreibung (optional)</span><textarea name="message" maxlength="20000" rows="6" aria-describedby="tp-ticket-close-hint"></textarea></label>'+
+     '<label class="tp-ticket-check"><input type="checkbox" name="save_solution" value="yes"><span>Problemlösung in der Lösungsdatenbank speichern</span></label>'+
+-    '<small data-ticket-close-hint>Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.</small>',
++    '<small id="tp-ticket-close-hint" data-ticket-close-hint>Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.</small>',
+     (f,btn)=>{
+      const body=String(f.get("message")||"").trim(),save=f.get("save_solution")==="yes";
+-     if(!body||body.length>20000){notice("Bitte eine gültige Lösungsbeschreibung eingeben.");return;}
++     if(body.length>20000){notice("Die Lösungsbeschreibung darf höchstens 20.000 Zeichen haben.");return;}
+      if(save&&body.length<3){notice("Bitte mindestens drei Zeichen für die Lösung eingeben.");return;}
+-     call("tp_close_ticket",{p_ticket:id,p_resolution:body,p_save_solution:save},btn);
++     call("tp_close_ticket",{p_ticket:id,p_resolution:body||null,p_save_solution:save},btn);
+     });
+    const form=document.querySelector("#tp-ticket-local-form"),check=form?.elements.save_solution;
+    if(check){
+-    const submit=form.querySelector('button[type="submit"]'),message=form.elements.message,hint=form.querySelector("[data-ticket-close-hint]");
+-    const sync=()=>{message.minLength=check.checked?3:1;submit.textContent=check.checked?"Erledigen & Lösung speichern":"Nur erledigen";hint.textContent=check.checked?"Die Lösung und ihre Kategorie werden automatisch in der Lösungsdatenbank gespeichert.":"Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.";};
++    const submit=form.querySelector('button[type="submit"]'),message=form.elements.message,hint=form.querySelector("[data-ticket-close-hint]"),label=form.querySelector("[data-ticket-close-label]");
++    const sync=()=>{message.required=check.checked;message.minLength=check.checked?3:0;label.textContent=check.checked?"Lösungsbeschreibung (Pflichtfeld)":"Lösungsbeschreibung (optional)";submit.textContent=check.checked?"Erledigen & Lösung speichern":"Nur erledigen";hint.textContent=check.checked?"Die Lösung und ihre Kategorie werden automatisch in der Lösungsdatenbank gespeichert.":"Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.";};
+     check.addEventListener("change",sync);sync();
+    }
+   }else if(a==="comment"){
+diff --git a/cloud/tests/ticket-close-optional-db.mjs b/cloud/tests/ticket-close-optional-db.mjs
+new file mode 100644
+index 0000000..f106f59
+--- /dev/null
++++ b/cloud/tests/ticket-close-optional-db.mjs
+@@ -0,0 +1,46 @@
++import {PGlite} from "@electric-sql/pglite";
++import {readFileSync} from "node:fs";
++import assert from "node:assert/strict";
++const db=new PGlite(),run=async(q,args)=>(await db.query(q,args)).rows;
++const u="00000000-0000-4000-8000-000000000001",other="00000000-0000-4000-8000-000000000002";
++await db.exec(`
++create schema auth;
++create schema tp_private;
++create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.actor',true),'')::uuid $$;
++create function tp_private.enterprise_member() returns boolean language sql stable as $$ select auth.uid() is not null $$;
++create function tp_private.enterprise_admin() returns boolean language sql stable as $$ select false $$;
++create table public.tp_tickets(id bigint primary key,status text,creator_id uuid,assignee_id uuid,resolution text,updated_at timestamptz);
++create table public.tp_ticket_events(id bigint generated always as identity,ticket_id bigint,actor_id uuid,kind text);
++create table public.tp_ticket_notifications(ticket_id bigint,recipient_id uuid,event_id bigint,message text);
++create table public.tp_solutions(ticket_id bigint,body text);
++insert into public.tp_tickets(id,status,creator_id,assignee_id) select t,'accepted','${u}',case when t=5 then '${other}'::uuid else '${u}'::uuid end from generate_series(1,6) t;
++create function public.tp_publish_ticket_solution(p_ticket bigint,p_solution text) returns jsonb language plpgsql as $$
++begin
++ if p_ticket=4 then raise exception 'Fixture publication failed';end if;
++ if not exists(select 1 from public.tp_tickets where id=p_ticket and status='closed') then raise exception 'Expected closed';end if;
++ insert into public.tp_solutions values(p_ticket,p_solution);
++ return jsonb_build_object('created',true);
++end $$;
++set app.actor='${u}';
++`);
++await db.exec(readFileSync(process.env.RHTFLOW_OPTIONAL_CLOSE_MIGRATION||new URL("../../../migrations/202612070001_optional_ticket_close_resolution.sql",import.meta.url),"utf8"));
++const close=(id,body,save)=>run("select tp_close_ticket($1::bigint,$2::text,$3::boolean) result",[id,body,save]);
++assert.equal((await close(1,null,false))[0].result.solution_saved,false);
++assert.equal((await close(2,"  Interne Info  ",false))[0].result.solution_saved,false);
++await assert.rejects(close(3," \n\t ",true),/Lösungsbeschreibung/);
++assert.equal((await run("select status from tp_tickets where id=3"))[0].status,"accepted");
++assert.equal((await close(3,"   Beschreibung  ",true))[0].result.solution_saved,true);
++await assert.rejects(close(4,"Gültige Beschreibung",true),/Fixture publication failed/);
++await assert.rejects(close(5,null,false),/Not allowed/);
++await assert.rejects(close(6,"x".repeat(20001),false),/20.000/);
++await db.exec("set app.actor=''");
++await assert.rejects(close(6,null,false),/Access denied/);
++assert.deepEqual(await run("select id::int,status,resolution from tp_tickets order by id"),[
++ {id:1,status:"closed",resolution:null},{id:2,status:"closed",resolution:"Interne Info"},{id:3,status:"closed",resolution:"Beschreibung"},
++ {id:4,status:"accepted",resolution:null},{id:5,status:"accepted",resolution:null},{id:6,status:"accepted",resolution:null}
++]);
++assert.deepEqual(await run("select ticket_id::int,body from tp_solutions"),[{ticket_id:3,body:"Beschreibung"}]);
++assert.equal((await run("select count(*)::int n from tp_ticket_events"))[0].n,3);
++assert.equal((await run("select count(*)::int n from tp_ticket_notifications"))[0].n,3);
++await db.close();
++console.log("Optional close, publication validation, internal notes, transaction rollback, unchanged authorization and events tested.");
+diff --git a/cloud/tests/ticket-close-solution-smoke.mjs b/cloud/tests/ticket-close-solution-smoke.mjs
+index 6b198d7..e7d82a4 100644
+--- a/cloud/tests/ticket-close-solution-smoke.mjs
++++ b/cloud/tests/ticket-close-solution-smoke.mjs
+@@ -8,7 +8,8 @@ ui.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute("ope
+ const fixture={tp_tickets:[
+  {id:1,title:"Drucker",description:"Fehler",status:"accepted",creator_id:"a",assignee_id:"a",company_id:"c",priority:"normal",work_category:"IT"},
+  {id:2,title:"Auftrag",description:"Fehler",status:"accepted",creator_id:"a",assignee_id:"a",company_id:"c",priority:"normal",work_category:"Softline"},
+- {id:3,title:"Fremdes Ticket",description:"Fehler",status:"accepted",creator_id:"b",assignee_id:"b",company_id:"c",priority:"normal",work_category:"Sonstiges"}
++ {id:3,title:"Fremdes Ticket",description:"Fehler",status:"accepted",creator_id:"b",assignee_id:"b",company_id:"c",priority:"normal",work_category:"Sonstiges"},
++ {id:4,title:"Freiwilliger Text",description:"Fehler",status:"accepted",creator_id:"a",assignee_id:"a",company_id:"c",priority:"normal",work_category:"IT"}
+ ],tp_companies:[{id:"c",name:"Firma"}],tp_members:[{user_id:"a",active:true,display_name:"Test"}],tp_solutions:[]};
+ let calls=[],messages=[],errors=[],refreshes=0,failNext=false;
+ const db={from(table){return {select(){return this},eq(){return this},order(){return this},async range(){return {data:fixture[table]||[]}}}},async rpc(fn,args){
+@@ -32,8 +33,11 @@ let form=document.querySelector("#tp-ticket-local-form");
+ assert.match(form.textContent,/IT/);assert.match(form.textContent,/Problemlösung in der Lösungsdatenbank speichern/);
+ assert.equal(form.elements.save_solution.checked,false);
+ assert.match(form.textContent,/Nur erledigen/);
++assert.equal(form.elements.message.required,false);assert.equal(form.checkValidity(),true);
+ form.elements.save_solution.checked=true;form.elements.save_solution.dispatchEvent(new ui.window.Event("change"));
+ assert.equal(form.elements.message.minLength,3);
++assert.equal(form.elements.message.required,true);assert.equal(form.checkValidity(),false);
++submit(form);assert.equal(calls.length,0);
+ assert.match(form.textContent,/Erledigen & Lösung speichern/);
+ form.elements.message.value="OK";submit(form);assert.equal(calls.length,0);assert.ok(center.hasOpenDialog());
+ form.elements.message.value="  Drucker neu verbunden  ";
+@@ -45,10 +49,15 @@ assert.deepEqual(calls.at(-1),{fn:"tp_close_ticket",args:{p_ticket:"1",p_resolut
+ assert.equal(center.hasOpenDialog(),false);assert.equal(refreshes,1);assert.match(messages.at(-1),/Lösung in der Lösungsdatenbank gespeichert/);
+ assert.match(document.querySelector('[data-ticket-id="1"]').textContent,/In Lösungsdatenbank übernommen/);
+ close(2).click();form=document.querySelector("#tp-ticket-local-form");
+-assert.equal(form.elements.save_solution.checked,false);assert.equal(form.elements.message.minLength,1);
+-form.elements.message.value="OK";submit(form);await new Promise(r=>setTimeout(r,0));
+-assert.deepEqual(calls.at(-1),{fn:"tp_close_ticket",args:{p_ticket:"2",p_resolution:"OK",p_save_solution:false}});
++assert.equal(form.elements.save_solution.checked,false);assert.equal(form.elements.message.minLength,0);
++form.elements.save_solution.checked=true;form.elements.save_solution.dispatchEvent(new ui.window.Event("change"));assert.equal(form.checkValidity(),false);
++form.elements.save_solution.checked=false;form.elements.save_solution.dispatchEvent(new ui.window.Event("change"));assert.equal(form.checkValidity(),true);
++submit(form);await new Promise(r=>setTimeout(r,0));
++assert.deepEqual(calls.at(-1),{fn:"tp_close_ticket",args:{p_ticket:"2",p_resolution:null,p_save_solution:false}});
+ assert.equal(refreshes,2);assert.equal(fixture.tp_solutions.length,1);assert.equal(fixture.tp_solutions[0].work_category,"IT");
+ assert.ok(document.querySelector('[data-ticket-id="2"] [data-tp-action="publish"]'));
++close(4).click();form=document.querySelector("#tp-ticket-local-form");
++form.elements.message.value="  freiwillig  ";submit(form);await new Promise(r=>setTimeout(r,0));
++assert.equal(fixture.tp_tickets.find(t=>t.id===4).resolution,"freiwillig");assert.equal(fixture.tp_solutions.length,1);
+ assert.deepEqual(errors,["Simulated atomic publication failure"]);
+ console.log("Ticket close checkbox: unchecked default, optional publication, category, short-text validation, failed-save retry and later publication passed");
