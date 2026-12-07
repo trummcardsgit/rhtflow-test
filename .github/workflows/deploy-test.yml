@@ -64,6 +64,9 @@ jobs:
       - name: Apply TEST optional ticket resolution overlay
         working-directory: source
         run: git apply --check ../patches/2.2.56-optional-ticket-close.patch && git apply ../patches/2.2.56-optional-ticket-close.patch
+      - name: Apply TEST open ticket response overlay
+        working-directory: source
+        run: git apply --check ../patches/2.2.57-open-ticket-responses.patch && git apply ../patches/2.2.57-open-ticket-responses.patch
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -77,7 +80,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2256-app.js
+          node --check cloud/staging-preview/rht-v2257-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
