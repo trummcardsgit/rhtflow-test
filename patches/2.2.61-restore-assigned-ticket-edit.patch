@@ -1,0 +1,208 @@
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 09214d4..c15073c 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.60";
++const CACHE=CACHE_PREFIX+"v2.2.61";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/public/ticket-text-editor.js b/cloud/public/ticket-text-editor.js
+index 431a816..0925404 100644
+--- a/cloud/public/ticket-text-editor.js
++++ b/cloud/public/ticket-text-editor.js
+@@ -41,10 +41,10 @@ export function ticketTextHtml(value,interactive=false){
+   return '<div class="tp-rich-line">'+(line?inline(line):"<br>")+'</div>';
+  }).join("");
+ }
+-export function canEditTicketDescription(ticket,uid){
+- return !!uid&&!!ticket;
++// Ticket data edits and existing collaborative checkbox/device operations stay restricted.
++export function canEditTicketDescription(ticket,uid,isAdmin,candidates=[]){
++ return canContributeToTicket(ticket,uid,isAdmin,candidates);
+ }
+-// Separate permissions for comments, attachments and IT-device relationships.
+ export function canContributeToTicket(ticket,uid,isAdmin,candidates=[]){
+  return !!uid&&ticket?.status!=="closed"&&!!ticket&&(ticket.creator_id===uid||ticket.assignee_id===uid||isAdmin||ticket.status==="open"&&candidates.some(c=>String(c.ticket_id)===String(ticket.id)&&c.user_id===uid&&c.response==="pending"));
+ }
+diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
+index 7fbcdf6..16e9a91 100644
+--- a/cloud/public/tickets.js
++++ b/cloud/public/tickets.js
+@@ -242,7 +242,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+    const imported=data.taskLinks?.some(l=>String(l.ticket_id)===String(t.id));
+    const published=(data.publishedSolutions||[]).some(s=>s.source_ticket_id!=null&&String(s.source_ticket_id)===String(t.id));
+    const comment=!!uid();
+-   const edit=canEditTicketDescription(t,uid());
++   const edit=canEditTicketDescription(t,uid(),isAdmin(),cs);
+    const events=data.events.filter(e=>String(e.ticket_id)===String(t.id));
+    const history=events.filter(e=>e.kind!=="comment");
+    const directFiles=ticketFiles(t.id),linked=ticketDevices(t.id);
+@@ -266,7 +266,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+   if(!t)return;
+   const before=String(t.description??""),next=setTicketCheckState(before,line,checked);
+   const oldChecked=setTicketCheckState(before,line,true)===before;
+-  if(busy||prefsSaving||hasOpenDialog()||!canEditTicketDescription(t,uid())||next===null){input.checked=oldChecked;return;}
++  if(busy||prefsSaving||hasOpenDialog()||!canEditTicketDescription(t,uid(),isAdmin(),data?.candidates||[])||next===null){input.checked=oldChecked;return;}
+   if(next===before)return;
+   const u=uid(),request={id};checkSave=request;busy=true;epoch++;
+   const current=()=>uid()===u&&checkSave===request;
+@@ -425,7 +425,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+    dialog("Kommentar bearbeiten",ticketEditorMarkup("message","Kommentar",10000,c.message)+removalFields(files)+attachmentPicker,(f,btn)=>call("tp_edit_ticket_comment",{p_comment:String(c.id),p_message:f.get("message"),p_expected:c.message},btn,f.getAll("attachments").filter(file=>file.name),{ticketId:c.ticket_id,commentId:c.id,removePaths:f.getAll("remove_paths")}));return;
+   }
+   if(a==="edit-description"){
+-   const t=data?.tickets.find(x=>String(x.id)===String(id));if(!canEditTicketDescription(t,uid()))return;
++   const t=data?.tickets.find(x=>String(x.id)===String(id));if(!canEditTicketDescription(t,uid(),isAdmin(),data?.candidates||[]))return;
+    const expected=editExpected(t);
+    const fields='<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200" value="'+esc(t.title)+'"></label><label>Firma<select name="company" required>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),t.company_id)+'</select></label><label>Priorität<select name="priority" required>'+options(priorities,t.priority)+'</select></label>'+workCategoryField(workCategory(t.work_category))+'</div>';
+    const canContribute=canContributeToTicket(t,uid(),isAdmin(),data.candidates);
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index cd07588..df1276c 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -388,12 +388,8 @@ try{
+   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.fn==="tp_exchange_inbox_adopt").length),1);
+   await page.evaluate(()=>window.seedForeignEdit());
+   await page.locator("#tp-ticket-status").selectOption("closed");
+-  await card(30).locator('[data-tp-action="edit-description"]').click();
+-  await dialog.locator('[name="title"]').fill("Nachtrag zum erledigten Ticket");
+-  assert.equal(await dialog.locator('[name="attachments"]').count(),1);
+-  assert.equal(await dialog.locator('[name="device_ids"]').count(),0);
+-  await dialog.getByRole("button",{name:"Speichern"}).click();
+-  await card(30).getByText("Nachtrag zum erledigten Ticket").waitFor();
++  await card(30).waitFor();
++  assert.equal(await card(30).locator('[data-tp-action="edit-description"]').count(),0);
+   assert.match(await card(30).textContent(),/Erledigt.*Bestehende Lösung/s);
+   assert.equal(await card(30).locator('[data-tp-action="close"],[data-tp-action="accept"],[data-tp-action="reassign"]').count(),0);
+   const directFile={name:"Nachtrag.txt",mimeType:"text/plain",buffer:Buffer.from("Datei zum Ticket")};
+@@ -428,6 +424,7 @@ try{
+   assert.deepEqual(await symbols(card(4)),["?"]);
+   assert.equal(await card(4).locator(".tp-open-ticket-last").count(),0);
+   assert.equal(await card(3).count(),0,"Open Tickets still excludes tickets I declined");
++  assert.equal(await card(1).locator('[data-tp-action="edit-description"]').count(),1,"Pending assignee can edit");
+   const callsBeforeResponses=await page.evaluate(()=>window.calls.length);
+   await page.evaluate(()=>window.otherDeclines());
+   await summary.getByText("Nur du bist noch übrig",{exact:true}).waitFor();
+diff --git a/cloud/tests/ticket-inline-checklist-smoke.mjs b/cloud/tests/ticket-inline-checklist-smoke.mjs
+index db17475..ed9552f 100644
+--- a/cloud/tests/ticket-inline-checklist-smoke.mjs
++++ b/cloud/tests/ticket-inline-checklist-smoke.mjs
+@@ -42,7 +42,9 @@ document.getElementById("content").innerHTML=center.page();await center.open();
+ const status=document.querySelector("#tp-ticket-status");status.value="";status.dispatchEvent(new ui.window.Event("change"));
+ const card=id=>document.querySelector('[data-ticket-id="'+id+'"]');
+ const box=(id,line)=>card(id).querySelector('.tp-ticket-description [data-check-line="'+line+'"]');
+-for(const id of [1,2,3,4])assert.ok(box(id,1));
++assert.ok(box(1,1));assert.equal(box(2,1),null);assert.equal(box(3,1),null);assert.ok(box(4,1));
++assert.ok([...card(2).querySelectorAll(".tp-ticket-description input")].every(i=>i.disabled));
++assert.ok([...card(3).querySelectorAll(".tp-ticket-description input")].every(i=>i.disabled));
+ assert.equal(card(1).querySelector(".tp-ticket-comments input").disabled,false);
+ let release;pending=new Promise(r=>release=r);
+ box(1,1).click();
+@@ -59,11 +61,10 @@ fixture.tp_tickets[0].description=description+"\r\nAndere Änderung";
+ box(1,1).click();await new Promise(r=>setTimeout(r,0));
+ assert.equal(box(1,1).checked,false);assert.equal(fixture.tp_tickets[0].description,description+"\r\nAndere Änderung");assert.match(errors.at(-1),/inzwischen geändert/);
+ assert.match(card(1).textContent,/Andere Änderung/);assert.equal(center.isChecklistSaving(),false);
+-for(const id of [2,3]){box(id,1).click();await new Promise(r=>setTimeout(r,0));assert.equal(box(id,1).checked,true);assert.equal(fixture.tp_tickets.find(t=>t.id===id).description,marked);}
+-admin=true;await center.open();assert.ok(box(2,1));assert.ok(box(3,1));
++admin=true;await center.open();assert.ok(box(2,1));assert.equal(box(3,1),null);
+ const comment=()=>card(1).querySelector(".tp-ticket-comments input");
+ comment().click();await new Promise(r=>setTimeout(r,0));assert.equal(comment().checked,true);assert.equal(fixture.tp_ticket_events[0].message,"- [x] Kommentar bleibt unverändert");await center.open();assert.equal(comment().checked,true);comment().click();await new Promise(r=>setTimeout(r,0));assert.equal(comment().checked,false);
+ // Global refresh must not replace the ticket DOM during an inline save.
+ const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+ assert.match(app,/state\.view==="tickets"&&ticketCenter\.isChecklistSaving\(\)/);
+-console.log("Inline ticket checklists: check/uncheck, exact rich text, persisted state, permissions, unchanged comment permissions and editable closed tickets, concurrent edit protection and refresh guard passed");
++console.log("Inline ticket checklists: check/uncheck, exact rich text, persisted state, permissions, interactive comments and read-only closed tickets, concurrent edit protection and refresh guard passed");
+diff --git a/cloud/tests/ticket-member-edit-db.mjs b/cloud/tests/ticket-member-edit-db.mjs
+index 7c49116..f8ecafd 100644
+--- a/cloud/tests/ticket-member-edit-db.mjs
++++ b/cloud/tests/ticket-member-edit-db.mjs
+@@ -13,13 +13,16 @@ create table public.tp_members(user_id uuid primary key,active boolean not null)
+ insert into public.tp_members values ('${member}',true),('${owner}',true),('${inactive}',false);
+ create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.actor',true),'')::uuid $$;
+ create function tp_private.enterprise_member() returns boolean language sql stable as $$ select exists(select 1 from public.tp_members where user_id=auth.uid() and active) and current_setting('app.mfa',true)='verified' $$;
++create function tp_private.enterprise_admin() returns boolean language sql stable as $$ select false $$;
+ create table public.tp_companies(id uuid primary key,name text);
+ create table public.tp_tickets(id bigint primary key,status text,creator_id uuid,assignee_id uuid,title text,description text,company_id uuid,priority text,work_category text,resolution text,updated_at timestamptz);
++create table public.tp_ticket_candidates(ticket_id bigint,user_id uuid,response text);
++insert into public.tp_ticket_candidates values(1,'${member}','pending'),(4,'${member}','declined');
+ create table public.tp_ticket_events(ticket_id bigint,actor_id uuid,kind text,message text);
+ insert into public.tp_companies values ('${company}','Testfirma');
+-insert into public.tp_tickets select ord,status,'${owner}',case when status in ('accepted','closed') then '${owner}'::uuid end,'Vorher','Original','${company}','normal','IT',case when status='closed' then 'Bestehende Lösung' end,null from unnest(array['open','accepted','closed','rejected']) with ordinality as x(status,ord);
++insert into public.tp_tickets select ord,status,'${owner}',case when status='accepted' then '${member}'::uuid when status='closed' then '${owner}'::uuid end,'Vorher','Original','${company}','normal','IT',case when status='closed' then 'Bestehende Lösung' end,null from unnest(array['open','accepted','closed','rejected']) with ordinality as x(status,ord);
+ `);
+-await db.exec(readFileSync(process.env.RHTFLOW_MEMBER_EDIT_MIGRATION||new URL("../../../migrations/202612090001_member_ticket_edit.sql",import.meta.url),"utf8"));
++await db.exec(readFileSync(process.env.RHTFLOW_MEMBER_EDIT_MIGRATION||new URL("../../../migrations/202612090003_restore_assigned_ticket_edit.sql",import.meta.url),"utf8"));
+ await db.exec(`
+ revoke execute on function public.tp_edit_ticket(bigint,text,uuid,text,text,jsonb,text), public.tp_edit_ticket(bigint,text,uuid,text,text,jsonb), public.tp_edit_ticket_description(bigint,text,text) from public,anon;
+ grant execute on function public.tp_edit_ticket(bigint,text,uuid,text,text,jsonb,text), public.tp_edit_ticket(bigint,text,uuid,text,text,jsonb), public.tp_edit_ticket_description(bigint,text,text) to authenticated;
+@@ -29,13 +32,20 @@ set app.mfa='verified';
+ `);
+ const expected={title:"Vorher",company_id:company,priority:"normal",description:"Original",work_category:"IT"};
+ const edit=(id,previous=expected,category="Softline")=>run("select tp_edit_ticket($1::bigint,'Nachher',$2::uuid,'urgent','Überarbeitet',$3::jsonb,$4::text)",[id,company,JSON.stringify(previous),category]);
+-for(const id of [1,2,3,4])await edit(id);
++for(const id of [1,2])await edit(id);
++for(const id of [3,4,99])await assert.rejects(edit(id),/Not allowed/);
+ await assert.rejects(edit(1),/inzwischen geändert/);
+-await assert.rejects(edit(99),/Not allowed/);
+ await assert.rejects(edit(1,expected,"Ungültig"),/gültige Kategorie/);
+ const {work_category,...legacy}=expected;
+-await run("select tp_edit_ticket(2,'Legacy',$1::uuid,'normal','Legacy Beschreibung',$2::jsonb)",[company,JSON.stringify({...legacy,title:"Nachher",priority:"urgent",description:"Überarbeitet"})]);
+-await run("select tp_edit_ticket_description(3,'Nachtrag','Überarbeitet')");
++const legacyEdit=(id,previous)=>run("select tp_edit_ticket($1::bigint,'Legacy',$2::uuid,'normal','Legacy Beschreibung',$3::jsonb)",[id,company,JSON.stringify(previous)]);
++await legacyEdit(2,{...legacy,title:"Nachher",priority:"urgent",description:"Überarbeitet"});
++await assert.rejects(legacyEdit(4,legacy),/Not allowed/);
++await assert.rejects(run("select tp_edit_ticket_description(3,'Nachtrag','Original')"),/Not allowed/);
++await assert.rejects(run("select tp_edit_ticket_description(4,'Nachtrag','Original')"),/Not allowed/);
++await run("select set_config('app.actor',$1,false)",[owner]);
++await run("select tp_edit_ticket_description(4,'Eigener Nachtrag','Original')");
++await assert.rejects(run("select tp_edit_ticket_description(3,'Nachtrag','Original')"),/Not allowed/);
++await run("select set_config('app.actor',$1,false)",[member]);
+ await assert.rejects(run("update tp_tickets set status='closed' where id=1"),/permission denied/);
+ for(const actor of [inactive,outsider,""]){
+  await run("select set_config('app.actor',$1,false)",[actor]);
+@@ -50,11 +60,11 @@ await assert.rejects(edit(1),/permission denied/);
+ await db.exec("reset role");
+ assert.deepEqual(await run("select status,creator_id,assignee_id,title,description,resolution from tp_tickets order by id"),[
+  {status:"open",creator_id:owner,assignee_id:null,title:"Nachher",description:"Überarbeitet",resolution:null},
+- {status:"accepted",creator_id:owner,assignee_id:owner,title:"Legacy",description:"Legacy Beschreibung",resolution:null},
+- {status:"closed",creator_id:owner,assignee_id:owner,title:"Nachher",description:"Nachtrag",resolution:"Bestehende Lösung"},
+- {status:"rejected",creator_id:owner,assignee_id:null,title:"Nachher",description:"Überarbeitet",resolution:null}
++ {status:"accepted",creator_id:owner,assignee_id:member,title:"Legacy",description:"Legacy Beschreibung",resolution:null},
++ {status:"closed",creator_id:owner,assignee_id:owner,title:"Vorher",description:"Original",resolution:"Bestehende Lösung"},
++ {status:"rejected",creator_id:owner,assignee_id:null,title:"Vorher",description:"Eigener Nachtrag",resolution:null}
+ ]);
+-assert.deepEqual(await run("select distinct actor_id from tp_ticket_events"),[{actor_id:member}]);
+-assert.equal((await run("select count(*)::int as n from tp_ticket_events"))[0].n,11);
++assert.deepEqual(await run("select distinct actor_id from tp_ticket_events order by actor_id"),[{actor_id:member},{actor_id:owner}]);
++assert.equal((await run("select count(*)::int as n from tp_ticket_events"))[0].n,7);
+ await db.close();
+-console.log("Member ticket edit: all statuses, all RPC overloads, concurrency, audit, no direct writes, inactive/outsider/anon/MFA denied.");
++console.log("Ticket edits: pending assignee, accepting assignee and creator allowed; other and closed edits rejected across all RPCs, with concurrency and membership guards intact.");
+diff --git a/cloud/tests/ticket-text-editor-smoke.mjs b/cloud/tests/ticket-text-editor-smoke.mjs
+index 3a1b5ab..8e5f5ab 100644
+--- a/cloud/tests/ticket-text-editor-smoke.mjs
++++ b/cloud/tests/ticket-text-editor-smoke.mjs
+@@ -26,8 +26,7 @@ const box=surface.querySelector("input[type=checkbox]");box.checked=true;box.dis
+ assert.equal(root.querySelector("[data-rich-value]").value,"- [x] Aufgabe\n- [ ] ");
+ const t={id:1,creator_id:"a",assignee_id:null,status:"open"},cs=[{ticket_id:1,user_id:"b",response:"pending"}];
+ assert.ok(canEditTicketDescription(t,"a",false,cs));assert.ok(canEditTicketDescription(t,"b",false,cs));assert.ok(canEditTicketDescription(t,"c",true,cs));
+-assert.ok(canEditTicketDescription(t,"c"));assert.ok(canEditTicketDescription({...t,status:"closed"},"a"));
+-assert.equal(canEditTicketDescription(t,null),false);assert.equal(canEditTicketDescription(null,"a"),false);
++assert.equal(canEditTicketDescription(t,"c",false,cs),false);assert.equal(canEditTicketDescription({...t,status:"closed"},"a",true,cs),false);
+ console.log("Ticket editor: formatting, direct editing, checkbox continuation, checked state and permissions passed");
+ 
+ import {createTicketCenter} from "../public/tickets.js";
+@@ -50,8 +49,8 @@ globalThis.setInterval=timer;
+ document.getElementById("content").innerHTML=center.page();await center.open();
+ document.querySelector("#tp-ticket-status").value="";document.querySelector("#tp-ticket-status").dispatchEvent(new ui.window.Event("change"));
+ assert.ok(document.querySelector('[data-ticket-id="1"] [data-tp-action="edit-description"]'));
+-assert.ok(document.querySelector('[data-ticket-id="2"] [data-tp-action="edit-description"]'));
+-assert.ok(document.querySelector('[data-ticket-id="3"] [data-tp-action="edit-description"]'));
++assert.equal(document.querySelector('[data-ticket-id="2"] [data-tp-action="edit-description"]'),null);
++assert.equal(document.querySelector('[data-ticket-id="3"] [data-tp-action="edit-description"]'),null);
+ document.querySelector('[data-ticket-id="1"] [data-tp-action="edit-description"]').click();
+ let form=document.querySelector("#tp-ticket-local-form");
+ assert.equal(form.querySelector("[contenteditable=true]").textContent,"Original");
