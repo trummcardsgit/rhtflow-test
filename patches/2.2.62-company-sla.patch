@@ -596,3 +596,24 @@ index 8f434f9..037382d 100644
    assert.ok(await customize.isVisible());await customize.click();
    await page.locator("#tp-menu-reset").click();await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
    assert.deepEqual(await page.evaluate(()=>window.saved.hidden_items),[]);
+diff --git a/cloud/tests/neon-menu-icons-smoke.mjs b/cloud/tests/neon-menu-icons-smoke.mjs
+index 2510544..11cc6da 100644
+--- a/cloud/tests/neon-menu-icons-smoke.mjs
++++ b/cloud/tests/neon-menu-icons-smoke.mjs
+@@ -22,13 +22,14 @@ const labels={
+ const views=Object.keys(labels);
+ const desktop=doc.querySelectorAll("#nav button[data-view]");
+ const mobile=doc.querySelectorAll(".bottom-nav button[data-view],#tp-mobile-menu-groups button[data-view]");
+-assert.equal(desktop.length,15,"Desktop menu includes the TEST mail entry");
+-assert.equal(mobile.length,15,"Mobile menu includes the TEST mail entry");
++assert.equal(desktop.length,16,"Desktop menu includes TEST mail and SLA");
++assert.equal(mobile.length,16,"Mobile menu includes TEST mail and SLA");
+ for(const nav of ["#nav",".bottom-nav"]){
+  assert.ok(doc.querySelector(nav+' button[data-view="mailinbox"]')?.hidden,"Exchange inbox is hidden before authorization");
+  const admin=doc.querySelector(nav+' button[data-view="admin"]'+(nav===".bottom-nav"?' ,#tp-mobile-menu-groups button[data-view="admin"]':''));
+  assert.ok(admin?.hidden,"Admin must be hidden before authorization");
+  assert.ok(doc.querySelector(nav+' button[data-view="tickets"]'),"Ticket menu entry missing");
++ assert.equal(doc.querySelector(nav+' button[data-view="sla"] img')?.getAttribute("src"),"./icons/hd-sla.svg");
+ }
+ assert.ok(read("admin.css").includes("[data-view=admin][hidden]"),"Hidden admin navigation must override layout styles");
+ for(const [root,label] of [["#nav","Karriere"],["#tp-mobile-menu-groups","Karriere"]]){
