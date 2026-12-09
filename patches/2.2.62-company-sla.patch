@@ -1,0 +1,598 @@
+diff --git a/cloud/public/app.js b/cloud/public/app.js
+index 117c037..627f429 100644
+--- a/cloud/public/app.js
++++ b/cloud/public/app.js
+@@ -1,3 +1,4 @@
++import {createSlaCenter} from "./sla.js";
+ import {createInviteCodeDialog} from "./invite-code-dialog.js";
+ import {createExchangeInbox} from "./exchange-inbox.js";
+ import {createEntryTextEditor,entryPlainText,entryTextHtml} from "./entry-text-editor.js";
+@@ -119,6 +120,7 @@ async function loadMenuPreferences(uid){
+  }catch(e){if(state.user?.id===uid&&revision===menuRevision){menuReady=false;console.warn("Menüeinstellungen konnten nicht geladen werden",e);}}
+ }
+ const ticketCenter=createTicketCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,refreshApp:load,ticketOrder:()=>menuPrefs.ticket_order,customizeOrder:()=>openMenuEditor(true),uploadConfig:cfg,canOpenMailDraft:()=>allowedMenu("mailinbox",state.isAdmin),openExistingFromMail:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},openDevice:id=>{nav("devices");void devices.open(id);}});
++const slaCenter=createSlaCenter({document,db,userId:()=>state.user?.id,companies:()=>state.companies,notice,fail});
+ const mailInbox=createExchangeInbox({document,db,allowed:()=>!!state.user&&allowedMenu("mailinbox",state.isAdmin),openDraft:ticketCenter.openMailDraft,notice});
+ const devices=createDeviceCenter({db,config:cfg,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
+ const companyEditor=createCompanyEditor({document,db,userId:()=>state.user?.id,notice,fail,refresh:load});
+@@ -283,7 +285,7 @@ async function load(){
+  if(state.user?.id!==loadingUser)return;
+  render();memberAvatars.refresh();
+ }
+-function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];inviteResult.reset();state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();mailInbox.reset();devices.reset();companyEditor.reset();features.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
++function showApp(user){if(state.user?.id!==user?.id){$("content").replaceChildren();state.view="dashboard";state.search="";state.filter="all";state.solutionCategory="";state.isAdmin=false;state.entries=[];state.companies=[];state.solutions=[];state.members=[];state.invites=[];inviteResult.reset();state.gameProfile=null;state.gameEvents=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];document.querySelectorAll('[data-view="admin"]').forEach(b=>b.hidden=true);ticketCenter.reset();mailInbox.reset();slaCenter.reset();devices.reset();companyEditor.reset();features.reset();challengeRequest++;battlePass=null;challengeReady=false;inventory=[];inventoryReady=false;inventoryBusy=false;inventoryCategory="auto";inventorySeason="all";testArt=null;testArtLoaded=false;testArtBusy=false;applyPremiumArt(document,null);applyEquipment(document,[]);adminCenter.reset();seasonAdmin.reset();bpSeasonAdmin.reset();prestigeAdmin.reset();prestigeRequest++;prestigeState={revision:null,icons:{}};resetShowcases();menuEditor.reset();cardViewer.reset();profile.reset();memberAvatars.reset();memberCosmetics.reset();profileRankReady=false;menuRevision++;menuPrefs=normalizeMenu();menuReady=false;resetMenuGroups(document);applyMenu(document,menuPrefs,false,"dashboard");trophyItems=[];trophyError=false;trophyFilter="all";trophyCategory="all";document.getElementById("tp-trophy-popup")?.remove()}state.user=user||null;readTrophyPrefs();$("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user){profile.render();const initialLoad=load().catch(fail);startupScreen?.waitForView(initialLoad);}else{startupScreen?.clearView();state.companies=[];state.entries=[];state.isAdmin=false;state.invites=[];state.inviteLink=null;state.solutions=[];state.members=[];state.ticketAwards=[];ticketAchievementItems=null;state.closedTickets=0;state.pushSubs=[];state.gameProfile=null;state.gameEvents=[];}}
+ async function login(){
+  const emailField=$("login-email"),passwordField=$("login-password");
+  if(!emailField.reportValidity()||!passwordField.reportValidity())return;
+@@ -518,22 +520,24 @@ function settings(personalOnly=false){
+  const backup='<div class="panel"><h2>Datensicherung</h2><p>Firmen und Aufgaben als JSON sichern.</p><button class="subtle" id="export-json">Daten exportieren</button></div>';
+  return own+'<div class="panel"><h2>Persönliches Menü</h2><p>Reihenfolge ändern und erlaubte Menüpunkte persönlich ein- oder ausblenden.</p><button type="button" id="tp-settings-menu" class="primary">Menü anpassen</button></div>'+password+reminder+install+(personalOnly?"":backup);
+ }
+-function render(){if(!state.user)return;profile.render();applyEquipment(document,inventory);if(state.view!=="account"&&!allowedMenu(state.view,state.isAdmin))state.view="dashboard";ticketCenter.setMenuVisible(state.view==="tickets");document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));const names={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",mailinbox:"E-Mail-Eingang",statistics:"Statistikcenter",devices:"IT-Geräteverwaltung",inventory:"Inventar",admin:"Benutzerverwaltung",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",settings:"Einstellungen",account:"Mein Konto"};
+-$("page-title").textContent=names[state.view];const menuArt=$("page-menu-art");if(menuArt&&Object.hasOwn(names,state.view)){const src="./icons/hd-"+state.view+".svg";const actualSrc=state.view==="account"?"./icons/hd-settings.svg":["inventory","statistics"].includes(state.view)?"./icons/hd-"+state.view+".avif":src;menuArt.dataset.seasonOriginal=actualSrc;if(menuArt.getAttribute("src")!==actualSrc)menuArt.src=actualSrc;}applySeasonDesign(document,seasonDesign,state.view,seasonBackgrounds);$("new-entry").style.display=["dashboard","account","settings","solutions","projects","documents","career","tickets","mailinbox","statistics","devices","inventory","admin"].includes(state.view)?"none":"block";
++function render(){if(!state.user)return;profile.render();applyEquipment(document,inventory);if(state.view!=="account"&&!allowedMenu(state.view,state.isAdmin))state.view="dashboard";ticketCenter.setMenuVisible(state.view==="tickets");document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===state.view));const names={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",mailinbox:"E-Mail-Eingang",sla:"SLA",statistics:"Statistikcenter",devices:"IT-Geräteverwaltung",inventory:"Inventar",admin:"Benutzerverwaltung",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",settings:"Einstellungen",account:"Mein Konto"};
++$("page-title").textContent=names[state.view];const menuArt=$("page-menu-art");if(menuArt&&Object.hasOwn(names,state.view)){const src="./icons/hd-"+state.view+".svg";const actualSrc=state.view==="account"?"./icons/hd-settings.svg":["inventory","statistics"].includes(state.view)?"./icons/hd-"+state.view+".avif":src;menuArt.dataset.seasonOriginal=actualSrc;if(menuArt.getAttribute("src")!==actualSrc)menuArt.src=actualSrc;}applySeasonDesign(document,seasonDesign,state.view,seasonBackgrounds);$("new-entry").style.display=["dashboard","account","settings","solutions","projects","documents","career","tickets","mailinbox","sla","statistics","devices","inventory","admin"].includes(state.view)?"none":"block";
+ // Preserve the admin season editor while background refreshes run.
+ if(state.view==="admin"&&state.isAdmin&&(seasonAdmin.editing()||bpSeasonAdmin.editing()||prestigeAdmin.editing())&&$("tp-season-admin")){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
++if(state.view==="sla"&&slaCenter.hasOpenDialog()){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
+ if(state.view==="devices"&&devices.hasOpenDialog()){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
+ // Keep the actual dialog DOM, including editor selection and FileList, during background refresh.
+ if(state.view==="tickets"&&ticketCenter.hasOpenDialog()){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
+ if(state.view==="mailinbox"&&ticketCenter.hasOpenDialog()){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
+ if(state.view==="tickets"&&ticketCenter.isChecklistSaving()&&$("tp-ticket-root")?.dataset.mode==="tickets"){applyMenu(document,menuPrefs,state.isAdmin,state.view);return;}
+-$("content").innerHTML=state.view==="dashboard"?dashboard():state.view==="career"?careerPage(state.gameProfile,state.gameEvents,esc,fmt,trophyCabinet(trophyItems,trophyFilter,trophyCategory,trophyFavorites,trophyError,trophySound)+ticketAwardsPanel(state.ticketAwards,state.closedTickets,ticketAchievementItems)+showcaseMarkup()):state.view==="inventory"?inventoryMarkup(inventory,inventoryReady,profileInfo(state.user,state.members,state.gameProfile).name,inventoryCategory,inventorySeason)+memberCosmetics.gallery(state.members,state.user.id)+testToolsMarkup(testArt,state.isAdmin,isTestBuild(cfg)):state.view==="devices"?devices.page():state.view==="mailinbox"?mailInbox.page()+ticketCenter.page("mail-inbox"):state.view==="admin"?seasonAdmin.page()+adminCenter.page()+prestigeAdmin.page()+bpSeasonAdmin.page():["tickets","statistics"].includes(state.view)?ticketCenter.page(state.view):state.view==="tasks"?entries("task"):state.view==="notes"?entries("note"):state.view==="solutions"?solutionResults():state.view==="projects"?features.projectsPage():state.view==="documents"?features.documentsPage():state.view==="companies"?companies():settings(state.view==="account");
++$("content").innerHTML=state.view==="dashboard"?dashboard():state.view==="career"?careerPage(state.gameProfile,state.gameEvents,esc,fmt,trophyCabinet(trophyItems,trophyFilter,trophyCategory,trophyFavorites,trophyError,trophySound)+ticketAwardsPanel(state.ticketAwards,state.closedTickets,ticketAchievementItems)+showcaseMarkup()):state.view==="inventory"?inventoryMarkup(inventory,inventoryReady,profileInfo(state.user,state.members,state.gameProfile).name,inventoryCategory,inventorySeason)+memberCosmetics.gallery(state.members,state.user.id)+testToolsMarkup(testArt,state.isAdmin,isTestBuild(cfg)):state.view==="devices"?devices.page():state.view==="sla"?slaCenter.page():state.view==="mailinbox"?mailInbox.page()+ticketCenter.page("mail-inbox"):state.view==="admin"?seasonAdmin.page()+adminCenter.page()+prestigeAdmin.page()+bpSeasonAdmin.page():["tickets","statistics"].includes(state.view)?ticketCenter.page(state.view):state.view==="tasks"?entries("task"):state.view==="notes"?entries("note"):state.view==="solutions"?solutionResults():state.view==="projects"?features.projectsPage():state.view==="documents"?features.documentsPage():state.view==="companies"?companies():settings(state.view==="account");
+ applyPrestigeIcons(document,prestigeState.icons);
+ if(state.view==="career"){bindTrophies();bindShowcases();syncShowcases();}
+ if(state.view==="tickets"){const deep=new URLSearchParams(location.search).get("ticket");ticketCenter.open(deep||"");if(deep){const url=new URL(location.href);url.searchParams.delete("ticket");history.replaceState(null,"",url)}}
+ if(state.view==="statistics")ticketCenter.open();
+ if(state.view==="devices")void devices.open();
+ if(state.view==="mailinbox")void mailInbox.open();
++if(state.view==="sla")void slaCenter.open();
+ if(state.view==="admin"){adminCenter.open();seasonAdmin.open();prestigeAdmin.open();bpSeasonAdmin.open();}
+ applyMenu(document,menuPrefs,state.isAdmin,state.view);
+ if($("tp-settings-menu"))$("tp-settings-menu").onclick=()=>{if(menuReady)menuEditor.open(menuPrefs);else {notice("Menüeinstellungen konnten noch nicht geladen werden.");load().catch(fail);}};
+diff --git a/cloud/public/company-search.js b/cloud/public/company-search.js
+index 7e433c2..adfbf13 100644
+--- a/cloud/public/company-search.js
++++ b/cloud/public/company-search.js
+@@ -59,13 +59,22 @@ export function installCompanySearch(doc){
+    if(topLayer&&popup.matches(":popover-open"))popup.hidePopover();
+    popup.hidden=true;feedback.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");input.value=selected();active=-1;
+   }
++  function annotate(item,option){
++   if(option.dataset.sla!=="true"||item.querySelector(".tp-sla-badge"))return;
++   const name=doc.createElement("span"),tag=doc.createElement("span"),icon=doc.createElement("img");
++   name.className="tp-company-name";name.textContent=option.text;
++   tag.className="tp-sla-badge";icon.src="./icons/hd-sla.svg";icon.alt="";
++   tag.append(icon,doc.createTextNode("SLA"));item.replaceChildren(name,tag);
++   item.setAttribute("aria-label",option.text+" · SLA hinterlegt");
++  }
++  select.addEventListener("tp-company-annotations",()=>{if(opened){results.forEach((o,i)=>annotate(list.children[i],o));position();}});
+   function show(query="",error=""){
+    if(input.disabled)return;
+    if(current&&current!==controller)current.close();
+    current=controller;opened=true;input.setAttribute("aria-expanded","true");
+    if(!error)input.removeAttribute("aria-invalid");
+    results=matchingCompanies(select.options,query);list.replaceChildren();active=-1;input.removeAttribute("aria-activedescendant");
+-   results.forEach((o,i)=>{const item=doc.createElement("span");item.className="tp-company-result";item.id=list.id+"-"+i;item.setAttribute("role","option");item.setAttribute("aria-selected","false");item.textContent=o.text;item.addEventListener("pointerdown",e=>e.preventDefault());item.addEventListener("click",e=>{e.preventDefault();choose(o);});list.append(item);});
++   results.forEach((o,i)=>{const item=doc.createElement("span");item.className="tp-company-result";item.id=list.id+"-"+i;item.setAttribute("role","option");item.setAttribute("aria-selected","false");item.textContent=o.text;annotate(item,o);item.addEventListener("pointerdown",e=>e.preventDefault());item.addEventListener("click",e=>{e.preventDefault();choose(o);});list.append(item);});
+    list.hidden=!results.length;feedback.hidden=Boolean(results.length&&!error);feedback.textContent=error||(results.length?"":"Keine passende Firma gefunden.");
+    popup.hidden=false;if(topLayer&&!popup.matches(":popover-open"))popup.showPopover();
+    popup.scrollTop=0;position();
+diff --git a/cloud/public/icons/hd-sla.svg b/cloud/public/icons/hd-sla.svg
+new file mode 100644
+index 0000000..f9eb130
+--- /dev/null
++++ b/cloud/public/icons/hd-sla.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f4eaff" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12 3.2-6 3.4 1.5-3.1 6.1L2 12Zm20 0-3.2-6-3.4 1.5 3.1 6.1L22 12Z"/><path d="m8.6 8.3 2.8-1 2.5.2 1.8.9m-4.3-1-2.8 3.1a1.2 1.2 0 0 0 1.7 1.7l2-1.6 4.6 4.1a1.1 1.1 0 0 1-1.5 1.6l-2.7-2.2m3 2.4a1.1 1.1 0 0 1-1.5 1.6l-2.8-2.1m3 2.2a1.1 1.1 0 0 1-1.6 1.5l-2.6-2m2.8 2a1.1 1.1 0 0 1-1.6 1.4l-3.5-2.8-2.5-3.8m12.2 1.3 1.5-2.3"/></svg>
+diff --git a/cloud/public/index.html b/cloud/public/index.html
+index 558dce2..56db1c6 100644
+--- a/cloud/public/index.html
++++ b/cloud/public/index.html
+@@ -28,7 +28,7 @@ html[data-startup-pending] body>:not(#tp-startup-screen){visibility:hidden!impor
+  </div>
+ </dialog>
+ <section id="auth" class="auth-wrap"><div class="auth-panel"><img src="./icons/logo-full.webp" alt="RHTFLOW" class="auth-logo"><h1>Dein Tag. Dein Überblick.</h1><p>Firmen, Notizen, Aufgaben und Erinnerungen – überall synchronisiert.</p><div id="setup-warning" class="warning hidden">Die Supabase-Verbindung wurde noch nicht eingerichtet. Siehe README.md.</div><form id="auth-form"><label>E-Mail<input type="email" id="login-email" autocomplete="username" required placeholder="name@beispiel.at"></label><label>Passwort<input type="password" id="login-password" autocomplete="current-password" required minlength="6" placeholder="Dein Passwort"></label><button class="primary" id="login-submit">Anmelden</button></form><button type="button" class="primary" id="activation-open" style="margin-top:12px;width:100%">Konto aktivieren</button><section id="activation-panel" class="hidden" style="margin-top:16px"><h2>Konto aktivieren</h2><p>Du benötigst den persönlichen Code deines Administrators.</p><form id="activation-form"><label>E-Mail<input type="email" id="activation-email" required autocomplete="username"></label><label>Aktivierungscode<input type="text" id="activation-code" required autocomplete="one-time-code" spellcheck="false" maxlength="258"></label><label>Neues Passwort<input type="password" id="activation-password" minlength="12" required autocomplete="new-password"></label><label>Passwort wiederholen<input type="password" id="activation-repeat" minlength="12" required autocomplete="new-password"></label><button class="primary" type="submit">Konto aktivieren</button><button type="button" class="subtle" id="activation-cancel">Zurück zur Anmeldung</button></form><p id="activation-message" role="status" aria-live="polite"></p></section><button type="button" class="subtle" id="recovery-open" style="margin-top:12px;width:100%">Passwort vergessen?</button><section id="recovery-panel" class="hidden" aria-label="Passwort wiederherstellen" style="margin-top:16px"><h2>Passwort wiederherstellen</h2><form id="recovery-request"><label>E-Mail<input type="email" id="recovery-email" autocomplete="email" required></label><button class="primary" type="submit">E-Mail-Code anfordern</button></form><form id="recovery-code-form" class="hidden"><label>6-stelliger E-Mail-Code<input id="recovery-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button class="primary" type="submit">Code bestätigen</button></form><form id="recovery-password-form" class="hidden"><label>Neues Passwort<input id="recovery-password" type="password" autocomplete="new-password" minlength="12" required></label><label>Passwort wiederholen<input id="recovery-repeat" type="password" autocomplete="new-password" minlength="12" required></label><button class="primary" type="submit">Passwort speichern</button></form><button type="button" id="recovery-cancel" class="subtle" style="margin-top:12px">Zurück zur Anmeldung</button></section><p id="recovery-message" class="small" role="status" aria-live="polite"></p><section id="mfa-panel" class="hidden" aria-label="Zwei-Faktor-Authentifizierung" style="margin-top:16px"><h2>🔐 Zwei-Faktor-Authentifizierung</h2><p id="mfa-intro">Anmeldung wird geprüft.</p><div id="mfa-enrollment" class="hidden"><p>Scanne diesen QR-Code mit Microsoft Authenticator oder einer anderen TOTP-App. Der QR-Code und Einrichtungsschlüssel sind vertraulich.</p><img id="mfa-qr" width="220" height="220" alt="Authenticator QR-Code"><details><summary>Einrichtungsschlüssel manuell eingeben</summary><code id="mfa-secret"></code></details></div><button type="button" class="primary hidden" id="mfa-enroll">Authenticator einrichten</button><form id="mfa-verify-form" class="hidden"><label>Authenticator<select id="mfa-factor"></select></label><label>6-stelliger Code<input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button type="submit" class="primary">Bestätigen</button></form><p id="mfa-message" role="status" aria-live="polite"></p><button type="button" id="mfa-retry" class="subtle">Erneut prüfen</button><button type="button" id="mfa-signout" class="subtle">Abmelden</button><p class="small">Bei Verlust des Authenticators bitte die IT kontaktieren. Nicht den QR-Code weitergeben.</p></section><p class="small" id="auth-note">Zugang nur mit Einladung. Bitte verwende die E-Mail-Adresse und das Passwort deines eingeladenen Kontos.</p></div></section>
+-<div id="app" class="app-shell hidden"><aside class="sidebar"><img src="./icons/logo-full.webp" alt="RHTFLOW" class="brand"><nav id="nav" aria-label="Hauptmenü"><button class="nav active" data-view="dashboard"><span class="tp-nav-icon tp-nav-icon--dashboard" aria-hidden="true"></span><span>Übersicht</span></button><button type="button" class="nav tp-menu-group" data-menu-group="careercenter" aria-expanded="false" aria-controls="tp-careercenter-desktop"><img class="tp-group-icon" src="./icons/nav-careercenter.svg" alt="" aria-hidden="true" width="38" height="38"><span>Karrierecenter</span><span class="tp-group-chevron" aria-hidden="true"></span></button><div id="tp-careercenter-desktop" class="tp-group-subnav" data-group-panel="careercenter" role="group" aria-label="Karrierecenter" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="career"><span class="tp-game-nav-glyph" aria-hidden="true">✦</span><span>Karriere</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="inventory"><img class="tp-menu-premium-icon" src="./icons/hd-inventory.avif" alt="" aria-hidden="true" width="38" height="38"><span>Inventar</span></button></div><button class="nav" data-view="tickets" aria-expanded="false" aria-controls="tp-ticket-subnav"><span class="tp-ticket-nav" aria-hidden="true">▣</span><span>Tickets</span></button><div id="tp-ticket-subnav" class="tp-ticket-subnav" role="group" aria-label="Ticket-Kategorien" hidden><button type="button" class="tp-ticket-subnav-button" data-ticket-category="all" aria-pressed="false"><span>All Tickets</span><span class="tp-ticket-subnav-count">–</span></button><button type="button" class="tp-ticket-subnav-button" data-ticket-category="open" aria-pressed="false"><span>Open Tickets</span><span class="tp-ticket-subnav-count">–</span></button><button type="button" class="tp-ticket-subnav-button" data-ticket-category="my" aria-pressed="false"><span>My Tickets</span><span class="tp-ticket-subnav-count">–</span></button></div><button class="nav" data-view="statistics" hidden><img class="tp-menu-premium-icon" src="./icons/hd-statistics.avif" alt="" aria-hidden="true" width="38" height="38"><span>Statistikcenter</span></button><button type="button" class="nav tp-menu-group" data-menu-group="space" aria-expanded="false" aria-controls="tp-space-desktop"><img class="tp-group-icon" src="./icons/nav-space.svg" alt="" aria-hidden="true" width="38" height="38"><span>My Space</span><span class="tp-group-chevron" aria-hidden="true"></span></button><div id="tp-space-desktop" class="tp-group-subnav" data-group-panel="space" role="group" aria-label="My Space" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="tasks"><span class="tp-nav-icon tp-nav-icon--tasks" aria-hidden="true"></span><span>Aufgaben</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="notes"><span class="tp-nav-icon tp-nav-icon--notes" aria-hidden="true"></span><span>Notizen</span></button></div><button class="nav" data-view="solutions"><span class="tp-nav-icon tp-nav-icon--solutions" aria-hidden="true"></span><span>Lösungen</span></button><button class="nav" data-view="projects"><span class="tp-nav-icon tp-nav-icon--projects" aria-hidden="true"></span><span>Projekte</span></button><button class="nav" data-view="documents" hidden><span class="tp-nav-icon tp-nav-icon--documents" aria-hidden="true"></span><span>Word-Dokumente</span></button><button class="nav" data-view="mailinbox" hidden><img class="tp-menu-premium-icon" src="./icons/hd-mailinbox.svg" alt="" aria-hidden="true" width="38" height="38"><span>E-Mail-Eingang</span></button><button class="nav" data-view="devices"><img class="tp-menu-premium-icon" src="./icons/hd-devices.svg" alt="" aria-hidden="true" width="38" height="38"><span>IT-Geräteverwaltung</span></button><button class="nav" data-view="companies"><span class="tp-nav-icon tp-nav-icon--companies" aria-hidden="true"></span><span>Firmen</span></button><button type="button" class="nav tp-menu-group" data-menu-group="management" aria-expanded="false" aria-controls="tp-management-desktop" hidden><img class="tp-group-icon" src="./icons/nav-settings.webp" alt="" aria-hidden="true" width="38" height="38"><span>Verwaltung</span><span class="tp-group-chevron" aria-hidden="true"></span></button><div id="tp-management-desktop" class="tp-group-subnav" data-group-panel="management" role="group" aria-label="Verwaltung" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="settings" hidden><span class="tp-nav-icon tp-nav-icon--settings" aria-hidden="true"></span><span>Einstellungen</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="admin" hidden><span class="tp-ticket-nav" aria-hidden="true">♟</span><span>Benutzerverwaltung</span></button></div></nav><div class="side-bottom"><button type="button" class="subtle tp-menu-customize" data-menu-customize>☷ Menü anpassen</button><div class="tp-user-profile"><button type="button" class="tp-profile-picture" data-profile-picture aria-label="Profilbild ändern" title="Profilbild ändern"></button><div class="tp-profile-info"><strong data-profile-name>Mein Profil</strong><span data-profile-level>Level …</span></div></div><button type="button" class="subtle" data-open-account>Mein Konto</button><button id="signout" class="subtle">Abmelden</button></div></aside><main class="main"><div class="tp-profile-mobile"><div class="tp-account-mobile-actions"><button type="button" class="subtle" data-open-account>Mein Konto</button><button type="button" class="subtle" data-account-signout>Abmelden</button></div><div class="tp-user-profile"><button type="button" class="tp-profile-picture" data-profile-picture aria-label="Profilbild ändern" title="Profilbild ändern"></button><div class="tp-profile-info"><strong data-profile-name>Mein Profil</strong><span data-profile-level>Level …</span></div></div></div><header class="topbar"><div><div class="eyebrow">RHTFLOW 2.1</div><button type="button" class="subtle tp-pwa-check" data-pwa-update-check>↻ Updates prüfen</button><h1 id="page-title">Übersicht</h1></div><button id="new-entry" class="primary" style="display:none">+ Neuer Eintrag</button><img id="page-menu-art" class="tp-page-menu-art" src="./icons/hd-dashboard.svg" alt="" aria-hidden="true" width="110" height="110"></header><section id="content" aria-live="polite"></section></main><nav class="bottom-nav" aria-label="Mobile Navigation"><button data-view="dashboard" class="active"><span class="tp-nav-icon tp-nav-icon--dashboard" aria-hidden="true"></span><span>Start</span></button><button type="button" class="tp-menu-group" data-menu-group="careercenter" aria-expanded="false" aria-controls="tp-careercenter-mobile"><img class="tp-group-icon" src="./icons/nav-careercenter.svg" alt="" aria-hidden="true" width="38" height="38"><span>Karrierecenter</span><span class="tp-group-chevron" aria-hidden="true"></span></button><button data-view="tickets"><span class="tp-ticket-nav" aria-hidden="true">▣</span><span>Tickets</span></button><button data-view="statistics" hidden><img class="tp-menu-premium-icon" src="./icons/hd-statistics.avif" alt="" aria-hidden="true" width="38" height="38"><span>Statistik</span></button><button type="button" class="tp-menu-group" data-menu-group="space" aria-expanded="false" aria-controls="tp-space-mobile"><img class="tp-group-icon" src="./icons/nav-space.svg" alt="" aria-hidden="true" width="38" height="38"><span>My Space</span><span class="tp-group-chevron" aria-hidden="true"></span></button><button data-view="solutions"><span class="tp-nav-icon tp-nav-icon--solutions" aria-hidden="true"></span><span>Lösungen</span></button><button data-view="projects"><span class="tp-nav-icon tp-nav-icon--projects" aria-hidden="true"></span><span>Projekte</span></button><button data-view="documents" hidden><span class="tp-nav-icon tp-nav-icon--documents" aria-hidden="true"></span><span>Word</span></button><button data-view="mailinbox" hidden><img class="tp-menu-premium-icon" src="./icons/hd-mailinbox.svg" alt="" aria-hidden="true" width="38" height="38"><span>E-Mails</span></button><button data-view="devices"><img class="tp-menu-premium-icon" src="./icons/hd-devices.svg" alt="" aria-hidden="true" width="38" height="38"><span>IT-Geräte</span></button><button data-view="companies"><span class="tp-nav-icon tp-nav-icon--companies" aria-hidden="true"></span><span>Firmen</span></button><button type="button" class="tp-menu-group" data-menu-group="management" aria-expanded="false" aria-controls="tp-management-mobile" hidden><img class="tp-group-icon" src="./icons/nav-settings.webp" alt="" aria-hidden="true" width="38" height="38"><span>Verwaltung</span><span class="tp-group-chevron" aria-hidden="true"></span></button><button type="button" class="tp-menu-customize" data-menu-customize><span aria-hidden="true">☷</span><span>Menü</span></button></nav><div id="tp-mobile-menu-groups"><div id="tp-space-mobile" class="tp-group-subnav" data-group-panel="space" role="group" aria-label="My Space" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="tasks"><span class="tp-nav-icon tp-nav-icon--tasks" aria-hidden="true"></span><span>Aufgaben</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="notes"><span class="tp-nav-icon tp-nav-icon--notes" aria-hidden="true"></span><span>Notizen</span></button></div><div id="tp-careercenter-mobile" class="tp-group-subnav" data-group-panel="careercenter" role="group" aria-label="Karrierecenter" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="career"><span class="tp-game-nav-glyph" aria-hidden="true">✦</span><span>Karriere</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="inventory"><img class="tp-menu-premium-icon" src="./icons/hd-inventory.avif" alt="" aria-hidden="true" width="38" height="38"><span>Inventar</span></button></div><div id="tp-management-mobile" class="tp-group-subnav" data-group-panel="management" role="group" aria-label="Verwaltung" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="settings" hidden><span class="tp-nav-icon tp-nav-icon--settings" aria-hidden="true"></span><span>Einstellungen</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="admin" hidden><span class="tp-ticket-nav" aria-hidden="true">♟</span><span>Benutzerverwaltung</span></button></div></div></div>
++<div id="app" class="app-shell hidden"><aside class="sidebar"><img src="./icons/logo-full.webp" alt="RHTFLOW" class="brand"><nav id="nav" aria-label="Hauptmenü"><button class="nav active" data-view="dashboard"><span class="tp-nav-icon tp-nav-icon--dashboard" aria-hidden="true"></span><span>Übersicht</span></button><button type="button" class="nav tp-menu-group" data-menu-group="careercenter" aria-expanded="false" aria-controls="tp-careercenter-desktop"><img class="tp-group-icon" src="./icons/nav-careercenter.svg" alt="" aria-hidden="true" width="38" height="38"><span>Karrierecenter</span><span class="tp-group-chevron" aria-hidden="true"></span></button><div id="tp-careercenter-desktop" class="tp-group-subnav" data-group-panel="careercenter" role="group" aria-label="Karrierecenter" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="career"><span class="tp-game-nav-glyph" aria-hidden="true">✦</span><span>Karriere</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="inventory"><img class="tp-menu-premium-icon" src="./icons/hd-inventory.avif" alt="" aria-hidden="true" width="38" height="38"><span>Inventar</span></button></div><button class="nav" data-view="tickets" aria-expanded="false" aria-controls="tp-ticket-subnav"><span class="tp-ticket-nav" aria-hidden="true">▣</span><span>Tickets</span></button><div id="tp-ticket-subnav" class="tp-ticket-subnav" role="group" aria-label="Ticket-Kategorien" hidden><button type="button" class="tp-ticket-subnav-button" data-ticket-category="all" aria-pressed="false"><span>All Tickets</span><span class="tp-ticket-subnav-count">–</span></button><button type="button" class="tp-ticket-subnav-button" data-ticket-category="open" aria-pressed="false"><span>Open Tickets</span><span class="tp-ticket-subnav-count">–</span></button><button type="button" class="tp-ticket-subnav-button" data-ticket-category="my" aria-pressed="false"><span>My Tickets</span><span class="tp-ticket-subnav-count">–</span></button></div><button class="nav" data-view="statistics" hidden><img class="tp-menu-premium-icon" src="./icons/hd-statistics.avif" alt="" aria-hidden="true" width="38" height="38"><span>Statistikcenter</span></button><button type="button" class="nav tp-menu-group" data-menu-group="space" aria-expanded="false" aria-controls="tp-space-desktop"><img class="tp-group-icon" src="./icons/nav-space.svg" alt="" aria-hidden="true" width="38" height="38"><span>My Space</span><span class="tp-group-chevron" aria-hidden="true"></span></button><div id="tp-space-desktop" class="tp-group-subnav" data-group-panel="space" role="group" aria-label="My Space" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="tasks"><span class="tp-nav-icon tp-nav-icon--tasks" aria-hidden="true"></span><span>Aufgaben</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="notes"><span class="tp-nav-icon tp-nav-icon--notes" aria-hidden="true"></span><span>Notizen</span></button></div><button class="nav" data-view="solutions"><span class="tp-nav-icon tp-nav-icon--solutions" aria-hidden="true"></span><span>Lösungen</span></button><button class="nav" data-view="projects"><span class="tp-nav-icon tp-nav-icon--projects" aria-hidden="true"></span><span>Projekte</span></button><button class="nav" data-view="documents" hidden><span class="tp-nav-icon tp-nav-icon--documents" aria-hidden="true"></span><span>Word-Dokumente</span></button><button class="nav" data-view="mailinbox" hidden><img class="tp-menu-premium-icon" src="./icons/hd-mailinbox.svg" alt="" aria-hidden="true" width="38" height="38"><span>E-Mail-Eingang</span></button><button class="nav" data-view="devices"><img class="tp-menu-premium-icon" src="./icons/hd-devices.svg" alt="" aria-hidden="true" width="38" height="38"><span>IT-Geräteverwaltung</span></button><button class="nav" data-view="companies"><span class="tp-nav-icon tp-nav-icon--companies" aria-hidden="true"></span><span>Firmen</span></button><button class="nav" data-view="sla"><img class="tp-sla-nav-art" src="./icons/hd-sla.svg" alt=""><span>SLA</span></button><button type="button" class="nav tp-menu-group" data-menu-group="management" aria-expanded="false" aria-controls="tp-management-desktop" hidden><img class="tp-group-icon" src="./icons/nav-settings.webp" alt="" aria-hidden="true" width="38" height="38"><span>Verwaltung</span><span class="tp-group-chevron" aria-hidden="true"></span></button><div id="tp-management-desktop" class="tp-group-subnav" data-group-panel="management" role="group" aria-label="Verwaltung" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="settings" hidden><span class="tp-nav-icon tp-nav-icon--settings" aria-hidden="true"></span><span>Einstellungen</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="admin" hidden><span class="tp-ticket-nav" aria-hidden="true">♟</span><span>Benutzerverwaltung</span></button></div></nav><div class="side-bottom"><button type="button" class="subtle tp-menu-customize" data-menu-customize>☷ Menü anpassen</button><div class="tp-user-profile"><button type="button" class="tp-profile-picture" data-profile-picture aria-label="Profilbild ändern" title="Profilbild ändern"></button><div class="tp-profile-info"><strong data-profile-name>Mein Profil</strong><span data-profile-level>Level …</span></div></div><button type="button" class="subtle" data-open-account>Mein Konto</button><button id="signout" class="subtle">Abmelden</button></div></aside><main class="main"><div class="tp-profile-mobile"><div class="tp-account-mobile-actions"><button type="button" class="subtle" data-open-account>Mein Konto</button><button type="button" class="subtle" data-account-signout>Abmelden</button></div><div class="tp-user-profile"><button type="button" class="tp-profile-picture" data-profile-picture aria-label="Profilbild ändern" title="Profilbild ändern"></button><div class="tp-profile-info"><strong data-profile-name>Mein Profil</strong><span data-profile-level>Level …</span></div></div></div><header class="topbar"><div><div class="eyebrow">RHTFLOW 2.1</div><button type="button" class="subtle tp-pwa-check" data-pwa-update-check>↻ Updates prüfen</button><h1 id="page-title">Übersicht</h1></div><button id="new-entry" class="primary" style="display:none">+ Neuer Eintrag</button><img id="page-menu-art" class="tp-page-menu-art" src="./icons/hd-dashboard.svg" alt="" aria-hidden="true" width="110" height="110"></header><section id="content" aria-live="polite"></section></main><nav class="bottom-nav" aria-label="Mobile Navigation"><button data-view="dashboard" class="active"><span class="tp-nav-icon tp-nav-icon--dashboard" aria-hidden="true"></span><span>Start</span></button><button type="button" class="tp-menu-group" data-menu-group="careercenter" aria-expanded="false" aria-controls="tp-careercenter-mobile"><img class="tp-group-icon" src="./icons/nav-careercenter.svg" alt="" aria-hidden="true" width="38" height="38"><span>Karrierecenter</span><span class="tp-group-chevron" aria-hidden="true"></span></button><button data-view="tickets"><span class="tp-ticket-nav" aria-hidden="true">▣</span><span>Tickets</span></button><button data-view="statistics" hidden><img class="tp-menu-premium-icon" src="./icons/hd-statistics.avif" alt="" aria-hidden="true" width="38" height="38"><span>Statistik</span></button><button type="button" class="tp-menu-group" data-menu-group="space" aria-expanded="false" aria-controls="tp-space-mobile"><img class="tp-group-icon" src="./icons/nav-space.svg" alt="" aria-hidden="true" width="38" height="38"><span>My Space</span><span class="tp-group-chevron" aria-hidden="true"></span></button><button data-view="solutions"><span class="tp-nav-icon tp-nav-icon--solutions" aria-hidden="true"></span><span>Lösungen</span></button><button data-view="projects"><span class="tp-nav-icon tp-nav-icon--projects" aria-hidden="true"></span><span>Projekte</span></button><button data-view="documents" hidden><span class="tp-nav-icon tp-nav-icon--documents" aria-hidden="true"></span><span>Word</span></button><button data-view="mailinbox" hidden><img class="tp-menu-premium-icon" src="./icons/hd-mailinbox.svg" alt="" aria-hidden="true" width="38" height="38"><span>E-Mails</span></button><button data-view="devices"><img class="tp-menu-premium-icon" src="./icons/hd-devices.svg" alt="" aria-hidden="true" width="38" height="38"><span>IT-Geräte</span></button><button data-view="companies"><span class="tp-nav-icon tp-nav-icon--companies" aria-hidden="true"></span><span>Firmen</span></button><button data-view="sla"><img class="tp-sla-nav-art" src="./icons/hd-sla.svg" alt=""><span>SLA</span></button><button type="button" class="tp-menu-group" data-menu-group="management" aria-expanded="false" aria-controls="tp-management-mobile" hidden><img class="tp-group-icon" src="./icons/nav-settings.webp" alt="" aria-hidden="true" width="38" height="38"><span>Verwaltung</span><span class="tp-group-chevron" aria-hidden="true"></span></button><button type="button" class="tp-menu-customize" data-menu-customize><span aria-hidden="true">☷</span><span>Menü</span></button></nav><div id="tp-mobile-menu-groups"><div id="tp-space-mobile" class="tp-group-subnav" data-group-panel="space" role="group" aria-label="My Space" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="tasks"><span class="tp-nav-icon tp-nav-icon--tasks" aria-hidden="true"></span><span>Aufgaben</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="notes"><span class="tp-nav-icon tp-nav-icon--notes" aria-hidden="true"></span><span>Notizen</span></button></div><div id="tp-careercenter-mobile" class="tp-group-subnav" data-group-panel="careercenter" role="group" aria-label="Karrierecenter" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="career"><span class="tp-game-nav-glyph" aria-hidden="true">✦</span><span>Karriere</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="inventory"><img class="tp-menu-premium-icon" src="./icons/hd-inventory.avif" alt="" aria-hidden="true" width="38" height="38"><span>Inventar</span></button></div><div id="tp-management-mobile" class="tp-group-subnav" data-group-panel="management" role="group" aria-label="Verwaltung" hidden><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="settings" hidden><span class="tp-nav-icon tp-nav-icon--settings" aria-hidden="true"></span><span>Einstellungen</span></button><button type="button" aria-pressed="false" class="nav tp-group-child" data-view="admin" hidden><span class="tp-ticket-nav" aria-hidden="true">♟</span><span>Benutzerverwaltung</span></button></div></div></div>
+ <dialog id="tp-card-dialog" aria-labelledby="tp-card-dialog-heading"><header class="tp-card-dialog-header"><h2 id="tp-card-dialog-heading">Visitenkarten</h2><button type="button" id="tp-card-close" aria-label="Schließen" class="subtle">✕</button></header><nav id="tp-card-dialog-tabs" aria-label="Visitenkarten-Auswahl"><button type="button" data-card-tab="own" aria-pressed="true">Meine Visitenkarte</button><button type="button" data-card-tab="colleagues" aria-pressed="false">Andere Mitarbeiter</button></nav><section id="tp-card-dialog-body"></section></dialog><dialog id="tp-avatar-dialog" aria-labelledby="tp-avatar-heading"><form id="tp-avatar-form"><h2 id="tp-avatar-heading">Profilbild ändern</h2><div class="tp-profile-picture tp-avatar-preview" id="tp-avatar-preview" aria-label="Bildvorschau"></div><p>Wähle ein Bild aus. Es wird mittig zugeschnitten und automatisch verkleinert.</p><label>Bild auswählen<input type="file" id="tp-avatar-file" accept="image/jpeg,image/png,image/webp"></label><small>JPG, PNG oder WEBP · bis 10 MB</small><p id="tp-avatar-message" role="status" aria-live="polite"></p><div class="tp-menu-actions"><button type="button" id="tp-avatar-remove" class="danger">Bild entfernen</button><button type="button" id="tp-avatar-cancel" class="subtle">Abbrechen</button><button type="submit" id="tp-avatar-save" class="primary">Speichern</button></div></form></dialog><dialog id="tp-menu-dialog" aria-labelledby="tp-menu-heading"><form id="tp-menu-form"><div class="modal-header"><h2 id="tp-menu-heading">Mein Menü anpassen</h2></div><section id="tp-menu-main-section"><p id="tp-menu-help">Sortiere die Menüpunkte mit den Pfeilen oder per Drag &amp; Drop. Deine Auswahl gilt auf allen Geräten.</p><div id="tp-menu-rows"></div></section><section><h3>Ticket-Kategorien</h3><p>Sortiere All Tickets, Open Tickets und My Tickets mit den Pfeilen oder per Drag &amp; Drop. Die Reihenfolge gilt auf allen Geräten.</p><div id="tp-menu-ticket-rows"></div></section><p id="tp-menu-message" role="status" aria-live="polite"></p><div class="tp-menu-actions"><button type="button" id="tp-menu-reset" class="subtle">Standard wiederherstellen</button><button type="button" id="tp-menu-cancel" class="subtle">Abbrechen</button><button type="submit" id="tp-menu-save" class="primary">Speichern</button></div></form></dialog><dialog id="editor" aria-labelledby="entry-heading"><form id="entry-form"><div class="modal-header"><h2 id="entry-heading">Eintrag erstellen</h2><button type="button" class="close" data-close>×</button></div><input id="entry-id" type="hidden"><div class="fields"><label>Typ<select id="entry-kind"><option value="task">Aufgabe</option><option value="note">Notiz</option></select></label><label id="entry-category-field">Kategorie *<select id="entry-category" required><option value="" selected>Bitte Kategorie wählen</option><option value="Softline">Softline</option><option value="IT">IT</option><option value="Sonstiges">Sonstiges</option></select></label><label>Firma *<select id="entry-company" required></select></label><label id="entry-project-field">Projekt (optional)<select id="entry-project" aria-label="Projekt der Aufgabe auswählen"><option value="">Ohne Projekt</option></select><small id="entry-project-hint" class="tp-project-hint" aria-live="polite">Wähle zuerst eine Firma aus.</small></label><label class="wide">Titel *<input id="entry-title" required maxlength="180" placeholder="Was ist zu erledigen?"></label><div id="entry-rich-editor" class="wide"></div><textarea id="entry-description" hidden aria-hidden="true" tabindex="-1"></textarea><div class="tp-dictation" data-dictation-target="entry-description">
+  <button type="button" class="tp-dictation-button" data-dictate="entry-description" aria-label="Beschreibung diktieren" aria-pressed="false"><span class="tp-dictation-icon" aria-hidden="true">🎙</span><span class="tp-dictation-button-label">Diktieren</span></button>
+  <label class="tp-dictation-language">Sprache <select data-dictation-lang="entry-description" aria-label="Sprache für Diktat auswählen"><option value="de-AT" selected>Deutsch (Österreich)</option><option value="de-DE">Deutsch (Deutschland)</option></select></label>
+diff --git a/cloud/public/menu-preferences.js b/cloud/public/menu-preferences.js
+index 9fa406d..e2628f9 100644
+--- a/cloud/public/menu-preferences.js
++++ b/cloud/public/menu-preferences.js
+@@ -1,5 +1,5 @@
+-export const menuItems=Object.freeze({dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",mailinbox:"E-Mail-Eingang",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",devices:"IT-Geräteverwaltung",admin:"Benutzerverwaltung",settings:"Einstellungen"});
+-export const memberMenu=Object.freeze(['tickets','dashboard','tasks','notes','solutions','projects','companies','devices','career','inventory']);
++export const menuItems=Object.freeze({dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",mailinbox:"E-Mail-Eingang",sla:"SLA",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",devices:"IT-Geräteverwaltung",admin:"Benutzerverwaltung",settings:"Einstellungen"});
++export const memberMenu=Object.freeze(['tickets','dashboard','tasks','notes','solutions','projects','companies','sla','devices','career','inventory']);
+ const defaults=[...memberMenu,...Object.keys(menuItems).filter(k=>!memberMenu.includes(k))];
+ export const ticketMenuItems=Object.freeze({all:"All Tickets",open:"Open Tickets",my:"My Tickets"});
+ export function normalizeTicketOrder(value){
+diff --git a/cloud/public/season-design.js b/cloud/public/season-design.js
+index 620715e..30542c5 100644
+--- a/cloud/public/season-design.js
++++ b/cloud/public/season-design.js
+@@ -3,7 +3,7 @@ import {paletteEditorMarkup,renderThemePreview} from "./season-preview.js";
+ import {inspectWebp} from "./bp-art.js";
+ import {backgroundKey,backgroundKeys,backgroundPath,prepareSeasonBackground,seasonDisplayAssets,loadSeasonBackgrounds,disposeSeasonBackgrounds,uploadSeasonBackgrounds,removeSeasonBackgrounds} from "./season-backgrounds.js";
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+-export const views={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",mailinbox:"E-Mail-Eingang",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",devices:"IT-Geräteverwaltung",admin:"Benutzerverwaltung",settings:"Einstellungen"};
++export const views={dashboard:"Übersicht",career:"Karriere",tickets:"Tickets",mailinbox:"E-Mail-Eingang",sla:"SLA",statistics:"Statistikcenter",inventory:"Inventar",tasks:"Aufgaben",notes:"Notizen",solutions:"Lösungen",projects:"Projekte",documents:"Word-Dokumente",companies:"Firmen",devices:"IT-Geräteverwaltung",admin:"Benutzerverwaltung",settings:"Einstellungen"};
+ export const assetLabels={logo:"RHTFLOW-Logo (Login und Seitenleiste)",appIcon:"App-Icon (PWA, Browser, Taskleiste)",background:"Oberflächen-Hintergrund",battlepass:"Battle-Pass-Hintergrund",space:"My Space – Menü-Icon",careercenter:"Karrierecenter – Menü-Icon",...views,settings:"Einstellungen / Verwaltung – Menü-Icon"};
+ const isImage=v=>typeof v==="string"&&v.length<=260000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+ // Keep the established server-side 260,000-character asset and 4 MB package limits.
+diff --git a/cloud/public/sla.js b/cloud/public/sla.js
+new file mode 100644
+index 0000000..2e99972
+--- /dev/null
++++ b/cloud/public/sla.js
+@@ -0,0 +1,105 @@
++import {ticketTextHtml,ticketEditorMarkup,mountTicketEditor,syncTicketEditor} from "./ticket-text-editor.js";
++const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
++const icon='<img src="./icons/hd-sla.svg" alt="" width="24" height="24">';
++const badge='<span class="tp-sla-badge">'+icon+'<b>SLA</b></span>';
++const compare=(a,b)=>a.localeCompare(b,"de-AT",{sensitivity:"base",numeric:true});
++export async function readSla(db){
++ const rows=[],size=200;
++ for(let offset=0;;offset+=size){
++  const r=await db.from("tp_company_slas").select("id,company_id,title,body,created_at").order("id").range(offset,offset+size-1);
++  if(r.error)throw r.error;
++  const page=r.data||[];rows.push(...page);
++  if(page.length<size)return rows;
++ }
++}
++export function companySlaOptions(companies,rows,empty="Firma auswählen"){
++ const ids=new Set(rows.map(r=>String(r.company_id)));
++ return '<option value="">'+esc(empty)+'</option>'+companies.slice().sort((a,b)=>compare(a.name,b.name)).map(c=>'<option value="'+esc(c.id)+'"'+(ids.has(String(c.id))?' data-sla="true"':'')+'>'+esc(c.name)+'</option>').join("");
++}
++const agreement=(row,label="")=>'<details class="tp-sla-agreement"><summary><strong>'+esc(row.title)+'</strong>'+(label?'<span>'+esc(label)+'</span>':"")+'</summary><div class="tp-rich-content">'+ticketTextHtml(row.body)+'</div></details>';
++export const ticketSlaMarkup='<section class="tp-ticket-sla" data-ticket-sla hidden aria-label="SLA der ausgewählten Firma"></section>';
++export function mountTicketSla(form,db){
++ const select=form.elements.company,panel=form.querySelector("[data-ticket-sla]");
++ if(!select||!panel)return;
++ let rows=[];
++ function sync(){
++  const matches=rows.filter(r=>String(r.company_id)===select.value).sort((a,b)=>compare(a.title,b.title));
++  panel.hidden=!matches.length;
++  panel.innerHTML=matches.length?badge+matches.map(r=>agreement(r)).join(""):"";
++ }
++ select.addEventListener("change",sync);
++ void readSla(db).then(result=>{
++  if(!form.isConnected)return;
++  rows=result;
++  const ids=new Set(rows.map(r=>String(r.company_id)));
++  for(const opt of select.options)if(ids.has(opt.value))opt.dataset.sla="true";
++  select.dispatchEvent(new form.ownerDocument.defaultView.Event("tp-company-annotations"));
++  sync();
++ }).catch(()=>{if(form.isConnected){panel.hidden=false;panel.textContent="SLA-Hinweise konnten nicht geladen werden.";}}); // Never block ticket creation.
++}
++export function createSlaCenter({document,db,userId,companies,notice,fail}){
++ let owner=null,requests=0,rows=[],company="",direction=1;
++ const root=()=>document.getElementById("tp-sla-root");
++ const page=()=>'<section id="tp-sla-root" class="tp-ticket-center"><div class="tp-ticket-panel"><div class="tp-ticket-head"><div><small>RHTFLOW · ENTERPRISE</small><h2>SLA</h2></div><button type="button" class="primary" data-sla-create>+ SLA erstellen</button></div><div class="tp-ticket-filters"><select name="company_id" aria-label="SLA nach Firma filtern"></select><select data-sla-sort aria-label="Nach Firma sortieren"><option value="1">Firma: A–Z</option><option value="-1">Firma: Z–A</option></select></div></div><div class="tp-ticket-list" data-sla-list aria-live="polite"></div><dialog class="tp-ticket-dialog tp-sla-dialog" data-sla-dialog aria-labelledby="tp-sla-heading"></dialog></section>';
++ const dialog=()=>root()?.querySelector("[data-sla-dialog]");
++ function reset(){requests++;owner=null;rows=[];company="";direction=1;dialog()?.close();}
++ function draw(el){
++  const names=new Map(companies().map(c=>[String(c.id),c.name]));
++  const name=row=>names.get(String(row.company_id))||"Unbekannte Firma";
++  const list=rows.filter(r=>!company||String(r.company_id)===company).sort((a,b)=>direction*compare(name(a),name(b))||compare(a.title,b.title)||String(a.id).localeCompare(String(b.id)));
++  const target=el.querySelector("[data-sla-list]");
++  target.innerHTML=list.length?list.map(r=>'<article class="tp-ticket-panel">'+agreement(r,name(r))+'</article>').join(""):'<p class="tp-ticket-panel">'+(company?"Für diese Firma ist noch kein SLA hinterlegt.":"Noch keine SLAs hinterlegt.")+'</p>';
++ }
++ function create(el){
++  const d=dialog(),u=userId();
++  if(!d||d.open||u!==owner||!u)return;
++  if(!companies().length){notice("Bitte zuerst eine Firma anlegen.");return;}
++  d.innerHTML='<form class="tp-sla-form"><h2 id="tp-sla-heading">SLA erstellen</h2><div class="tp-sla-fields"><label class="tp-sla-title">Titel<input name="title" maxlength="200" required></label><label class="tp-sla-company">Firma<select name="company" required aria-label="Firma">'+companySlaOptions(companies(),rows)+'</select></label>'+ticketEditorMarkup("sla_body","SLA",20000)+'</div><p data-sla-form-error role="alert" hidden></p><div class="tp-ticket-actions"><button data-sla-cancel type="button">Abbrechen</button><button type="submit" class="primary">Speichern</button></div></form>';
++  const form=d.querySelector("form"),editor=form.querySelector("[data-ticket-editor]"),cancel=form.querySelector("[data-sla-cancel]"),submit=form.querySelector("[type=submit]"),error=form.querySelector("[data-sla-form-error]");
++  mountTicketEditor(editor);
++  let saving=false;
++  d.oncancel=e=>{if(saving)e.preventDefault();};
++  cancel.onclick=()=>{if(!saving)d.close();};
++  form.onsubmit=async e=>{
++   e.preventDefault();if(saving||u!==userId()||!syncTicketEditor(editor))return;
++   const f=new FormData(form),title=String(f.get("title")||"").trim(),companyId=String(f.get("company")||""),body=String(f.get("sla_body")||"").trim();
++   if(!title||!body||!companies().some(c=>String(c.id)===companyId)){error.hidden=false;error.textContent="Bitte Titel, Firma und SLA-Text ausfüllen.";return;}
++   error.hidden=true;saving=true;submit.disabled=cancel.disabled=true;
++   try{
++    const r=await db.from("tp_company_slas").insert({company_id:companyId,title,body}).select("id").single();
++    if(r.error||!r.data?.id)throw r.error||Error("SLA-Speicherung nicht bestätigt");
++    if(u!==userId()||root()!==el)return;
++    d.close();company="";
++    notice("SLA gespeichert.");
++    await open();
++   }catch(err){
++    if(u===userId()&&root()===el){error.hidden=false;error.textContent="SLA konnte nicht gespeichert werden. Bitte erneut versuchen.";fail(err);}
++   }finally{if(form.isConnected){saving=false;submit.disabled=cancel.disabled=false;}}
++  };
++  d.showModal();
++ }
++ async function open(){
++  const el=root(),u=userId();if(!el||!u||dialog()?.open)return;
++  if(owner!==u){owner=u;rows=[];company="";direction=1;}
++  const token=++requests,filter=el.querySelector('[name="company_id"]'),sort=el.querySelector("[data-sla-sort]"),createButton=el.querySelector("[data-sla-create]"),target=el.querySelector("[data-sla-list]");
++  filter.innerHTML=companySlaOptions(companies(),[],"Alle Firmen");
++  if(!companies().some(c=>String(c.id)===company))company="";
++  filter.value=company;sort.value=String(direction);
++  filter.onchange=()=>{company=filter.value;draw(el);};
++  sort.onchange=()=>{direction=sort.value==="-1"?-1:1;draw(el);};
++  createButton.disabled=true;createButton.onclick=()=>create(el);
++  target.textContent="SLAs werden geladen …";
++  try{
++   const next=await readSla(db);
++   if(token!==requests||u!==userId()||root()!==el)return;
++   rows=next;createButton.disabled=false;draw(el);
++  }catch(err){
++   if(token!==requests||u!==userId()||root()!==el)return;
++   target.replaceChildren();
++   const retry=document.createElement("button");retry.textContent="SLAs erneut laden";retry.onclick=()=>void open();
++   target.append(document.createTextNode("SLAs konnten nicht geladen werden. "),retry);
++   fail(err);
++  }
++ }
++ return {page,open,reset,hasOpenDialog:()=>!!dialog()?.open};
++}
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index c15073c..0913d96 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,9 +1,9 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.61";
++const CACHE=CACHE_PREFIX+"v2.2.62";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+-const ASSETS=["./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
++const ASSETS=["./sla.js","./icons/hd-sla.svg","./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+ self.addEventListener("install",event=>{
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,SCOPE),{cache:"reload"})))).then(()=>self.skipWaiting()));
+ });
+diff --git a/cloud/public/tickets.css b/cloud/public/tickets.css
+index da59477..ff5b874 100644
+--- a/cloud/public/tickets.css
++++ b/cloud/public/tickets.css
+@@ -497,3 +497,26 @@ html.tp-season-active #tp-exchange-inbox .tp-ticket-actions button.subtle:is(:ho
+ .tp-open-ticket-symbol.tp-open-ticket-declined{color-scheme:var(--season-mode,dark);color:#ff737a;color:light-dark(#b91c1c,#ff737a)}
+ .tp-open-ticket-last{color:inherit;text-decoration:underline;text-decoration-color:var(--season-accent,var(--season-ui-accent,#ff8ecb));text-underline-offset:3px}
+ .tp-open-ticket-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
++
++/* SLA uses the Season palette and the same controls as the ticket editor. */
++.tp-sla-nav-art{width:26px;height:26px;object-fit:contain;flex:0 0 auto}
++.tp-company-result:has(.tp-sla-badge){display:flex;justify-content:space-between;align-items:center;gap:12px}
++.tp-company-result .tp-company-name{min-width:0;overflow-wrap:anywhere}
++.tp-sla-badge{display:inline-flex;flex:0 0 auto;align-items:center;gap:6px;white-space:nowrap;font-size:.81rem}
++.tp-sla-badge img{width:20px;height:20px;object-fit:contain}
++.tp-ticket-sla{border:1px solid var(--season-border,var(--season-ui-border,#795787));border-radius:11px;background:var(--season-surface,var(--season-ui-surface,#302443));padding:10px 12px}
++.tp-ticket-sla[hidden]{display:none}
++.tp-sla-agreement summary{cursor:pointer;overflow-wrap:anywhere}
++.tp-sla-agreement summary>span{display:inline-block;margin-inline-start:10px;color:var(--season-muted,var(--season-ui-muted,#d0c4dd))}
++.tp-sla-agreement .tp-rich-content{margin-top:7px;overflow-wrap:anywhere}
++.tp-ticket-sla .tp-sla-agreement{margin-top:6px}
++dialog.tp-sla-dialog{box-sizing:border-box;width:min(1140px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;overflow:hidden;border:1px solid var(--season-accent,var(--season-ui-accent,#b46de5));border-radius:18px}
++.tp-sla-form{display:grid;grid-auto-rows:max-content;gap:14px;max-height:calc(100dvh - 26px);padding:clamp(14px,2.4vw,27px);overflow:auto;overscroll-behavior:contain}
++.tp-sla-form h2{margin:0}
++.tp-sla-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"title company" "editor .";gap:16px;align-items:start;min-width:0}
++.tp-sla-title{grid-area:title}.tp-sla-company{grid-area:company}
++.tp-sla-fields label,.tp-sla-fields input{min-width:0}
++.tp-sla-fields .tp-rich-editor{grid-area:editor;align-content:start;height:auto;max-height:none;overflow:visible;border:1px solid var(--season-ui-border,#795787);border-radius:12px}
++.tp-sla-fields .tp-rich-surface{width:100%;height:auto;min-height:clamp(200px,32dvh,350px);max-height:none;overflow:visible}
++.tp-sla-form .tp-ticket-actions{justify-content:flex-end}
++@media(max-width:700px){.tp-sla-fields{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "company" "editor";gap:12px}.tp-sla-nav-art{width:23px;height:23px}.tp-sla-form .tp-ticket-actions button{flex:1}}
+diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
+index 16e9a91..9c9dd50 100644
+--- a/cloud/public/tickets.js
++++ b/cloud/public/tickets.js
+@@ -1,3 +1,4 @@
++import {mountTicketSla,ticketSlaMarkup} from "./sla.js";
+ import {memberLabel} from "./profile-avatar.js";
+ import {validWorkCategory,workCategory,workCategoryField,workCategoryBadge} from "./work-categories.js";
+ import {timerMarkup,duration,secondsFor,analyticsMarkup} from "./rhtflow-21.js";
+@@ -352,6 +353,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+   const recurring=d.querySelector("[name=recurring]"),cycle=d.querySelector("[name=cycle]"),cycleField=d.querySelector("[data-recurring-cycle]"),staff=d.querySelector("[data-recurring-staff]");
+   if(recurring&&cycle&&cycleField&&staff){const sync=()=>{cycleField.hidden=!recurring.checked;cycle.disabled=!recurring.checked;staff.hidden=recurring.checked;staff.disabled=recurring.checked;};recurring.addEventListener("change",sync);sync();}
+   if(compactHeader){
++   mountTicketSla(form,db);
+    // Choosing a company is how users reach the preview, not a draft edit on its own.
+    const draftState=()=>JSON.stringify([...new FormData(form)].filter(([key,value])=>key!=="company"&&(typeof value==="string"||value.name)).map(([key,value])=>[key,typeof value==="string"?value:value.name]));
+    const initialDraft=draftState();
+@@ -405,7 +407,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+  }
+  function createDraft(mail=null,onAdopt=()=>{}){
+   if(!data?.companies.length||!data?.members.some(m=>m.active)){notice("Zuerst müssen Firmen und Mitarbeiter eingerichtet werden.");return;}
+-   dialog("Neues Ticket",'<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200" value="'+esc(mail?.subject||"")+'"></label><label>Firma<select name="company" required><option value="">Firma auswählen</option>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),mail?.company_id||"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+'</div>'+recentCompanyTicketsMarkup+ticketEditorMarkup("description","Problembeschreibung",20000,mail?.body||"")+(mail?"":'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div>')+'<fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+devicePickerMarkup()+attachmentPicker,(f,btn)=>createWithAttachments(f,btn,mail,onAdopt),[],true);
++   dialog("Neues Ticket",'<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200" value="'+esc(mail?.subject||"")+'"></label><label>Firma<select name="company" required><option value="">Firma auswählen</option>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),mail?.company_id||"")+'</select></label><label>Priorität<select name="priority">'+options(priorities,"normal")+'</select></label>'+workCategoryField()+'</div>'+ticketSlaMarkup+recentCompanyTicketsMarkup+ticketEditorMarkup("description","Problembeschreibung",20000,mail?.body||"")+(mail?"":'<label class="tp-ticket-check"><input type="checkbox" name="recurring" value="yes"> Wiederkehrendes Ticket</label><div data-recurring-cycle hidden><label>Wiederholungszyklus<select name="cycle" disabled required><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly" selected>Monatlich</option><option value="quarterly">Quartalsweise</option><option value="yearly">Jährlich</option></select></label><small>Das erste Ticket wird sofort erstellt. Alle weiteren erscheinen automatisch unter My Tickets des Erstellers.</small></div>')+'<fieldset data-recurring-staff><legend>Zuständige Mitarbeiter</legend>'+memberOptions()+'</fieldset>'+devicePickerMarkup()+attachmentPicker,(f,btn)=>createWithAttachments(f,btn,mail,onAdopt),[],true);
+  }
+  async function openMailDraft(mail,onAdopt){
+   const u=uid(),el=root();
+diff --git a/cloud/tests/company-sla-db.mjs b/cloud/tests/company-sla-db.mjs
+new file mode 100644
+index 0000000..61c2213
+--- /dev/null
++++ b/cloud/tests/company-sla-db.mjs
+@@ -0,0 +1,55 @@
++import {PGlite} from "@electric-sql/pglite";
++import {readFileSync} from "node:fs";
++import assert from "node:assert/strict";
++const db=new PGlite(),run=async(query,args)=>(await db.query(query,args)).rows;
++const u="00000000-0000-4000-8000-000000000001",v="00000000-0000-4000-8000-000000000002",company="00000000-0000-4000-8000-000000000003";
++await db.exec(`
++create role anon;
++create role authenticated;
++create schema auth;
++create schema tp_private;
++create table public.tp_companies(id uuid primary key);
++create table public.tp_members(user_id uuid primary key,active boolean);
++insert into tp_members values ('${u}',true),('${v}',false);
++insert into tp_companies values ('${company}');
++create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.actor',true),'')::uuid $$;
++create function tp_private.enterprise_member() returns boolean language sql stable security definer as $$ select exists(select 1 from public.tp_members where user_id=auth.uid() and active) and current_setting('app.mfa',true)='verified' $$;
++grant usage on schema tp_private,auth to authenticated;
++create table public.tp_menu_preferences(menu_order text[],hidden_items text[],constraint tp_menu_hidden_valid check(cardinality(hidden_items)<=15),constraint tp_menu_order_valid check(cardinality(menu_order)<=15));
++insert into tp_menu_preferences values(array['dashboard','tickets'],array[]::text[]);
++create function public.tp_admin_season_design(p_action text,p_id bigint,p_expected bigint,p_payload jsonb) returns boolean language plpgsql as $$
++declare a jsonb:=p_payload; k text; v text;
++begin
++ if (select count(*) from jsonb_object_keys(a))>21 then raise exception 'Zu viele Grafiken';end if;
++ for k,v in select key,value from jsonb_each_text(a) loop
++ if k not in ('logo','appIcon','background','battlepass','space','careercenter','dashboard','career','tickets','statistics','inventory','tasks','notes','solutions','projects','documents','companies','admin','settings','devices','mailinbox') or v is null then raise exception 'Ungültige Grafik';end if;
++ end loop;
++ return true;
++end $$;
++`);
++await db.exec(readFileSync(process.env.RHTFLOW_SLA_MIGRATION||new URL("../../../migrations/202612090004_company_sla.sql",import.meta.url),"utf8"));
++await run("update tp_menu_preferences set menu_order=array['sla','dashboard','tickets'],hidden_items=array['sla']");
++await assert.rejects(run("update tp_menu_preferences set hidden_items=array['unknown']"),/check constraint/);
++assert.equal((await run("select tp_admin_season_design('save',null,null,'{\"sla\":\"graphic\"}'::jsonb) ok"))[0].ok,true);
++await assert.rejects(run("select tp_admin_season_design('save',null,null,'{\"unknown\":\"graphic\"}'::jsonb)"),/Ungültige Grafik/);
++await db.exec(`set role authenticated;set app.actor='${u}';set app.mfa='verified';`);
++const add=(id,title,body)=>run("insert into tp_company_slas(company_id,title,body) values($1,$2,$3) returning id,created_by",[id,title,body]);
++assert.equal((await add(company,"Service","[[b]]4 Stunden[[/b]]"))[0].created_by,u);
++await add(company,"Weiterer SLA","Nächster Werktag");
++assert.equal((await run("select count(*)::int n from tp_company_slas"))[0].n,2);
++await assert.rejects(add(company," ","Text"),/check constraint/);
++await assert.rejects(add(company,"Titel"," \t\n "),/check constraint/);
++await assert.rejects(add(u,"Fehlende Firma","Text"),/foreign key/);
++await assert.rejects(run("update tp_company_slas set body='Nicht erlaubt'"),/permission denied/);
++await assert.rejects(run("delete from tp_company_slas"),/permission denied/);
++await assert.rejects(run("insert into tp_company_slas(company_id,title,body,created_by) values($1,'Titel','Text',$2)",[company,v]),/permission denied/);
++await db.exec("set app.mfa='stale'");
++assert.deepEqual(await run("select id from tp_company_slas"),[]);
++await assert.rejects(add(company,"Ohne MFA","Text"),/row-level security/);
++await db.exec(`set app.mfa='verified';set app.actor='${v}';`);
++assert.deepEqual(await run("select id from tp_company_slas"),[]);
++await assert.rejects(add(company,"Inaktiv","Text"),/row-level security/);
++await db.exec("reset role;set role anon");
++await assert.rejects(run("select id from tp_company_slas"),/permission denied/);
++await db.close();
++console.log("Company SLAs: member read/create with fresh MFA, immutable author and rows, validation, company relation, menu persistence, Season icon key and anonymous isolation verified.");
+diff --git a/cloud/tests/menu-preferences-smoke.mjs b/cloud/tests/menu-preferences-smoke.mjs
+index 7ce0cb9..781ae22 100644
+--- a/cloud/tests/menu-preferences-smoke.mjs
++++ b/cloud/tests/menu-preferences-smoke.mjs
+@@ -3,8 +3,8 @@ import {readFileSync} from "node:fs";
+ import {JSDOM} from "jsdom";
+ import {normalizeMenu,moveMenu,visibleMenu,applyMenu,createMenuEditor,normalizeTicketOrder,allowedMenu,memberMenu,topMenu,bindMenuGroups,resetMenuGroups} from "../public/menu-preferences.js";
+ const p=normalizeMenu({menu_order:["tickets","tasks","tickets","unknown"],hidden_items:["settings","admin","bad"]});
+-assert.equal(p.menu_order.length,15);assert.equal(p.menu_order[0],"tickets");assert.deepEqual(p.hidden_items,["settings","admin"]);
+-assert.equal(moveMenu(p,"tasks",-1,false).menu_order[0],"tasks");assert.equal(visibleMenu(p,true).includes("settings"),false);assert.deepEqual(visibleMenu({},false),memberMenu);assert.equal(visibleMenu({},true).length,14);assert.equal(visibleMenu({},false).includes("admin"),false);
++assert.equal(p.menu_order.length,16);assert.equal(p.menu_order[0],"tickets");assert.deepEqual(p.hidden_items,["settings","admin"]);
++assert.equal(moveMenu(p,"tasks",-1,false).menu_order[0],"tasks");assert.equal(visibleMenu(p,true).includes("settings"),false);assert.deepEqual(visibleMenu({},false),memberMenu);assert.equal(visibleMenu({},true).length,15);assert.equal(visibleMenu({},false).includes("admin"),false);
+ const doc=new JSDOM(readFileSync(new URL("../public/index.html",import.meta.url),"utf8")).window.document;
+ applyMenu(doc,p,true,"tickets");
+ assert.equal(doc.querySelector("#nav").firstElementChild.dataset.view,"tickets");assert.equal(doc.querySelector("#nav").children[1].id,"tp-ticket-subnav");
+@@ -17,7 +17,7 @@ const dialog=doc.getElementById("tp-menu-dialog");dialog.showModal=()=>dialog.se
+ let saved=null,uid="u",persisted=null;
+ const db={from(t){assert.equal(t,"tp_menu_preferences");return {upsert(v){assert.equal(v.owner_id,uid);persisted=v;return this;},select(){return this;},async single(){return {data:persisted}}}}};
+ const editor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>false,onSaved:p=>saved=p,onError:e=>{throw e}});
+-editor.open({});assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,8);
++editor.open({});assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,9);
+ assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);assert.equal(doc.querySelector('[data-menu-key="management"]'),null);assert.equal(doc.querySelector('[data-menu-key="space"] input').disabled,false);
+ doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();doc.querySelector('[data-menu-key="space"] button').onclick();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
+ assert.deepEqual(saved.hidden_items,[]);assert.ok(saved.menu_order.indexOf("tasks")<saved.menu_order.indexOf("tickets"));assert.equal(saved.menu_order.indexOf("notes"),saved.menu_order.indexOf("tasks")+1);
+@@ -44,7 +44,7 @@ for(const root of ["#nav",".bottom-nav"]){
+  applyMenu(doc,{hidden_items:Object.keys(p.menu_order)},false,"dashboard");
+  assert.deepEqual([...doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])")].map(x=>x.dataset.view||x.dataset.menuGroup),topMenu({},false));
+  applyMenu(doc,{hidden_items:["admin","statistics","documents","settings"]},true,"dashboard");
+- assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,8);
++ assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,9);
+ }
+ for(const key of ["statistics","documents","settings","admin","unknown"])assert.equal(allowedMenu(key,false),false);
+ const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+@@ -66,8 +66,8 @@ const mobile=doc.querySelector('.bottom-nav [data-menu-group="careercenter"]'),m
+ mp.querySelector('[data-view="inventory"]').click();assert.equal(mp.hidden,true);
+ mobile.click();doc.body.click();assert.equal(mp.hidden,true);
+ mobile.click();resetMenuGroups(doc);assert.equal(mp.hidden,true);assert.equal(sp.hidden,true);
+-assert.deepEqual(topMenu({},false),["tickets","dashboard","space","solutions","projects","companies","devices","careercenter"]);
+-assert.equal(topMenu({},true).length,11);
++assert.deepEqual(topMenu({},false),["tickets","dashboard","space","solutions","projects","companies","sla","devices","careercenter"]);
++assert.equal(topMenu({},true).length,12);
+ console.log("Grouped navigation: role-aware top-level order, persistent expansion, mobile selection and account reset passed");
+ 
+ const management=doc.querySelector('#nav [data-menu-group="management"]'),mobileManagement=doc.querySelector('.bottom-nav [data-menu-group="management"]');
+@@ -85,7 +85,7 @@ applyMenu(doc,{},false,"dashboard");assert.equal(management.hidden,true);assert.
+ applyMenu(doc,{},true,"dashboard");assert.equal(managementPanel.hidden,true);assert.equal(mobileManagementPanel.hidden,true);
+ const adminEditor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>true,onSaved:p=>saved=p,onError:e=>{throw e}});
+ adminEditor.open({menu_order:["admin","tickets","settings","dashboard"]});
+-assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,11);
++assert.equal(doc.querySelectorAll("#tp-menu-rows .tp-menu-row").length,12);
+ assert.equal(doc.querySelector('[data-menu-key="management"]').textContent.includes("Verwaltung"),true);
+ assert.equal(doc.querySelector('[data-menu-key="admin"]'),null);assert.equal(doc.querySelector('[data-menu-key="settings"]'),null);
+ doc.querySelector('[data-menu-key="management"] button[aria-label="Verwaltung nach unten"]').click();
+@@ -120,7 +120,7 @@ applyMenu(doc,saved,true,"dashboard");assert.equal(management.hidden,false);asse
+ applyMenu(doc,{hidden_items:normalizeMenu().menu_order},true,"dashboard");
+ for(const root of ["#nav",".bottom-nav"]){assert.equal(doc.querySelectorAll(root+" > button[data-view]:not([hidden]),"+root+" > button[data-menu-group]:not([hidden])").length,0);assert.equal(doc.querySelector((root==="#nav"?".side-bottom":root)+" > [data-menu-customize]").hidden,false);}
+ adminEditor.open(saved);doc.getElementById("tp-menu-reset").click();await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});assert.deepEqual(saved.hidden_items,[]);
+-applyMenu(doc,saved,true,"dashboard");assert.equal(visibleMenu(saved,true).length,14);
++applyMenu(doc,saved,true,"dashboard");assert.equal(visibleMenu(saved,true).length,15);
+ applyMenu(doc,savedHidden,false,"dashboard");assert.equal(doc.querySelector('#nav [data-view="tickets"]').hidden,true);assert.equal(doc.querySelector('#nav [data-menu-group="management"]').hidden,true);
+ console.log("Admin personal menu: main and child visibility, partial groups, persisted preferences, recovery when all hidden, reset, unchanged role authorization and member menu passed");
+ 
+@@ -129,7 +129,7 @@ assert.equal(allowedMenu("mailinbox",true),false);
+ globalThis.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://cpycfxolqpidfjbhhsmr.supabase.co"};
+ assert.equal(allowedMenu("mailinbox",false),true);
+ assert.equal(allowedMenu("mailinbox",true),true);
+-assert.equal(visibleMenu({},true).length,15);
++assert.equal(visibleMenu({},true).length,16);
+ const memberEditor=createMenuEditor({document:doc,db,userId:()=>uid,isAdmin:()=>false,onSaved:p=>saved=p,onError:e=>{throw e}});
+ memberEditor.open({});
+ setCheck('[data-menu-visibility="mailinbox"]',false);
+@@ -150,3 +150,17 @@ for(const selector of ['#nav [data-view="mailinbox"]','.bottom-nav [data-view="m
+ globalThis.TRUMMPLANER_CONFIG={staging:true,supabaseUrl:"https://wrong.example"};
+ assert.equal(allowedMenu("mailinbox",true),false);
+ delete globalThis.TRUMMPLANER_CONFIG;
++
++// SLA uses the existing personalized menu editor.
++memberEditor.open({});
++doc.querySelector('[data-menu-key="sla"] button[aria-label="SLA nach oben"]').click();
++setCheck('[data-menu-visibility="sla"]',false);
++await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
++assert.ok(saved.menu_order.indexOf("sla")<saved.menu_order.indexOf("companies"));
++assert.deepEqual(saved.hidden_items,["sla"]);
++applyMenu(doc,saved,false,"dashboard");
++for(const b of doc.querySelectorAll('[data-view="sla"]'))assert.equal(b.hidden,true);
++memberEditor.open(saved);setCheck('[data-menu-visibility="sla"]',true);
++await doc.getElementById("tp-menu-form").onsubmit({preventDefault(){}});
++applyMenu(doc,saved,false,"dashboard");
++for(const root of ["#nav",".bottom-nav"])assert.equal(doc.querySelector(root+' [data-view="sla"]').hidden,false);
+diff --git a/cloud/tests/season-design-smoke.mjs b/cloud/tests/season-design-smoke.mjs
+index 07e7d23..d915a56 100644
+--- a/cloud/tests/season-design-smoke.mjs
++++ b/cloud/tests/season-design-smoke.mjs
+@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
+ import {cleanDesign,applySeasonDesign,seasonAdminMarkup,assetLabels,createSeasonAdmin,encodeSeasonImage} from "../public/season-design.js";
+ const src="data:image/webp;base64,UklGRjgAAABXRUJQVlA4ICwAAABwAQCdASoEAAEAAUAmJaACdAGIQAD+8JCi6T9T/Rf/UGf/6gz//UGfp4AAAA==";
+ const design={name:"<winter>",palette:{accent:"#123456",background:"#151525",bad:"url(evil)"},assets:{space:src,careercenter:src,logo:src,inventory:src,appIcon:src,background:src,battlepass:src,admin:"javascript:alert(1)"}};
+-assert.equal(Object.keys(assetLabels).length,21);
++assert.equal(Object.keys(assetLabels).length,22);
+ assert.equal(cleanDesign(design).assets.admin,undefined);
+ assert.equal(cleanDesign(design).palette.bad,undefined);
+ const doc=new JSDOM('<html><head><meta name="theme-color"><link rel="icon" href="old.png"></head><body><img class="brand" src="logo.webp"><img class="auth-logo" src="logo.webp"><nav id="nav"><button data-menu-group="space"><img src="space.svg"><span>My Space</span></button><button data-menu-group="careercenter"><img src="careercenter.svg"><span>Karrierecenter</span></button><button data-view="inventory"><span>icon</span><span>Inventar</span></button></nav><nav class="bottom-nav"><button data-menu-group="space"><img src="space.svg"><span>My Space</span></button><button data-menu-group="careercenter"><img src="careercenter.svg"><span>Karrierecenter</span></button><button data-view="inventory"><span>icon</span><span>Inventar</span></button></nav><img id="page-menu-art" src="old.avif" data-season-original="old.avif"></body></html>').window.document;
+@@ -15,9 +15,9 @@ applySeasonDesign(doc,{name:"Other",palette:{},assets:{inventory:"javascript:ale
+ applySeasonDesign(doc,null,"inventory");assert.equal(doc.documentElement.style.getPropertyValue("--season-art-inventory"),"");for(const b of doc.querySelectorAll("[data-menu-group=space],[data-menu-group=careercenter]"))assert.equal(b.firstElementChild.classList.contains("tp-season-original-hidden"),false);assert.equal(doc.querySelector(".brand").getAttribute("src"),"logo.webp");assert.equal(doc.querySelectorAll(".tp-season-nav-icon").length,0);assert.equal(doc.getElementById("page-menu-art").getAttribute("src"),"old.avif");
+ assert.equal(doc.querySelector('link[rel="icon"]').getAttribute("href"),"old.png");
+ const markup=seasonAdminMarkup([{id:1,name:"<script>",starts:"2026-12-01",ends:"2027-01-01",published:true}],{name:"Winter",starts:"2026-12-01",ends:"2027-01-01",palette:{},assets:{logo:src}});
+-const editor=new JSDOM(markup).window.document;assert.equal(editor.querySelectorAll("[data-season-file]").length,21);assert.equal(editor.querySelectorAll("script").length,0);assert.ok(editor.querySelector("[data-season-file=space]"));assert.ok(editor.querySelector("[data-season-file=careercenter]"));assert.ok(editor.querySelector("[data-season-file=devices]"));
++const editor=new JSDOM(markup).window.document;assert.equal(editor.querySelectorAll("[data-season-file]").length,22);assert.equal(editor.querySelectorAll("script").length,0);assert.ok(editor.querySelector("[data-season-file=space]"));assert.ok(editor.querySelector("[data-season-file=careercenter]"));assert.ok(editor.querySelector("[data-season-file=devices]"));
+ const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");assert.match(app,/state.view==="admin"\?seasonAdmin.page\(\)\+adminCenter.page\(\)/);assert.match(app,/seasonAdmin.editing\(\)/);assert.match(app,/adminStatus.data\?\.user_id===loadingUser/);
+-console.log("Season design: all 21 asset slots, safe input, logo, navigation, header, favicon, reset and admin integration passed");
++console.log("Season design: all 22 asset slots, safe input, logo, navigation, header, favicon, reset and admin integration passed");
+ 
+ const adminDoc=new JSDOM('<section id="tp-season-admin"></section>').window.document;
+ const calls=[];let saved=null,changed=0;
+@@ -92,7 +92,7 @@ applySeasonDesign(groupDoc,managementDesign,"settings");
+ for(const b of groupDoc.querySelectorAll('[data-menu-group="management"],[data-group-panel="management"] button'))assert.equal(b.querySelector(".tp-season-nav-icon").getAttribute("src"),src);
+ applySeasonDesign(groupDoc,null,"settings");
+ for(const b of groupDoc.querySelectorAll('[data-menu-group="management"],[data-group-panel="management"] button'))assert.equal(b.querySelector(".tp-season-nav-icon"),null);
+-assert.equal(Object.keys(assetLabels).length,21,"New IT device icon slot included");
++assert.equal(Object.keys(assetLabels).length,22,"New IT device icon slot included");
+ 
+ assert.ok(editor.querySelector("[data-season-file=mailinbox]"),"E-Mail-Eingang has a Season image slot");
+ const appDoc=new JSDOM(readFileSync(new URL("../public/index.html",import.meta.url),"utf8")).window.document;
+@@ -107,3 +107,8 @@ assert.equal(appDoc.documentElement.style.getPropertyValue("--season-accent"),"#
+ applySeasonDesign(appDoc,null,"mailinbox");
+ assert.ok(mailButtons.every(b=>!b.querySelector(".tp-season-nav-icon")));
+ assert.equal(appDoc.getElementById("page-menu-art").getAttribute("src"),"./icons/hd-mailinbox.svg");
++
++assert.ok(editor.querySelector("[data-season-file=sla]"),"SLA has a Season image slot");
++applySeasonDesign(appDoc,{name:"Test",assets:{sla:src},palette:{}},"sla");
++for(const b of appDoc.querySelectorAll('[data-view="sla"]'))assert.equal(b.querySelector(".tp-season-nav-icon").getAttribute("src"),src);
++assert.equal(appDoc.getElementById("page-menu-art").getAttribute("src"),src);
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index df1276c..3dc63af 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -17,6 +17,7 @@ const js=`import {createTicketCenter} from "/PREFIXtickets.js";
+ import {applySeasonDesign} from "/PREFIXseason-design.js";
+ import {installCompanySearch} from "/PREFIXcompany-search.js";
+ import {createExchangeInbox} from "/PREFIXexchange-inbox.js";
++import {createSlaCenter} from "/PREFIXsla.js";
+ installCompanySearch(document);
+ const fixture={tp_tickets:[
+ {id:1,title:"Dringend",description:"- [ ] Prüfen",priority:"urgent",created_at:"2026-12-01T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
+@@ -34,6 +35,7 @@ const db={functions:{async invoke(name){window.calls.push({fn:name});return {dat
+  async list(path){const prefix=path+"/",children=new Map();for(const f of window.uploads){if(!f.path.startsWith(prefix))continue;const rest=f.path.slice(prefix.length),parts=rest.split("/");children.set(parts[0],{name:parts[0],id:parts.length===1?"mock-file":null});}return {data:[...children.values()]};},
+  async download(path){const match=window.uploads.find(f=>f.path===path);return match?{data:match.file}:{error:Error("Missing mock image")};}};
+  }},from(table){
++ if(table==="tp_company_slas"){let row;return {select(){return this},order(){return this},async range(){return {data:structuredClone(fixture.tp_company_slas||[])}},insert(value){row={...value,id:2};return this},async single(){(fixture.tp_company_slas??=[]).push(row);return {data:{id:row.id}}}};}
+  if(table==="tp_ticket_filter_preferences"){let draft;return {select(){return this},eq(){return this},async range(){window.reads++;return {data:window.prefs?[window.prefs]:[]}},upsert(value){draft=value;return this},async single(){window.prefs=structuredClone(draft);return {data:{category:draft.category}}}};}
+  return {select(){return this},eq(){return this},order(){return this},async range(){window.reads++;if(table==="tp_ticket_attachment_index")return {data:window.uploads.map(x=>{const p=x.path.split("/");return {ticket_id:p[0],uploader:p[1],comment_id:p.length===4?p[2]:null,path:x.path,filename:p.at(-1).slice(37),bytes:x.file.size};})};return {data:structuredClone(fixture[table]||[])}}};
+  },async rpc(fn,args){
+@@ -55,6 +57,12 @@ window.showInbox=async()=>{
+  await inbox.open();
+ };
+ const mount=async()=>{document.getElementById("content").innerHTML=center.page();await center.open()};
++const sla=createSlaCenter({document,db,userId:()=>"u",companies:()=>fixture.tp_companies,notice(){},fail:e=>window.errors.push(e.message)});
++window.showSla=async()=>{
++ fixture.tp_company_slas=[{id:1,company_id:"c",title:"Standard-SLA",body:"[[b]]Rückmeldung[[/b]] innerhalb eines Werktags."}];
++ document.getElementById("content").innerHTML=sla.page();await sla.open();
++};
++window.showTickets=mount;
+ window.reopen=async()=>{center.reset();center.setMenuVisible(true);await mount()};
+ window.theme=palette=>applySeasonDesign(document,palette?{name:"Browser regression",assets:{},palette}:null,"tickets");
+ window.seedRecent=async()=>{
+@@ -436,6 +444,43 @@ try{
+   await page.evaluate(()=>window.otherAccepts());
+   assert.equal(await card(1).count(),0,"Ticket no longer shown after acceptance");
+   assert.equal(await page.evaluate(()=>window.calls.length),callsBeforeResponses,"No write caused by response summary");
++  await page.evaluate(()=>window.showSla());
++  const slaDialog=page.locator("[data-sla-dialog]"),slaList=page.locator("[data-sla-list]");
++  await page.getByRole("button",{name:"+ SLA erstellen",exact:true}).click();
++  await slaDialog.locator('[name="title"]').fill("Müller SLA");
++  await slaDialog.locator(".tp-company-search-input").fill("muller inns");
++  await popup.getByRole("option",{name:"Müller Innsbruck",exact:true}).click();
++  const slaTitleBox=await slaDialog.locator(".tp-sla-title").boundingBox(),slaCompanyBox=await slaDialog.locator(".tp-sla-company").boundingBox();
++  assert.ok(viewport.width>700?slaCompanyBox.x>slaTitleBox.x:slaCompanyBox.y>slaTitleBox.y);
++  assert.equal(await slaDialog.locator("[data-rich-command]").count(),8);
++  await slaDialog.locator(".tp-rich-surface").fill("2 Stunden <img src=x>");
++  await slaDialog.getByRole("button",{name:"Speichern"}).click();
++  await slaList.getByText("Müller SLA",{exact:true}).waitFor();
++  assert.deepEqual(await slaList.locator("summary strong").allTextContents(),["Standard-SLA","Müller SLA"]);
++  await page.locator("[data-sla-sort]").selectOption("-1");
++  assert.deepEqual(await slaList.locator("summary strong").allTextContents(),["Müller SLA","Standard-SLA"]);
++  await page.locator('#tp-sla-root .tp-ticket-filters .tp-company-search-input').fill("muller inns");
++  await popup.getByRole("option",{name:"Müller Innsbruck",exact:true}).click();
++  assert.deepEqual(await slaList.locator("summary strong").allTextContents(),["Müller SLA"]);
++  await slaList.locator("summary").click();
++  assert.match(await slaList.locator(".tp-rich-content").textContent(),/2 Stunden <img src=x>/);
++  assert.equal(await slaList.locator(".tp-rich-content img").count(),0);
++  await page.evaluate(()=>window.showTickets());
++  await page.locator('[data-tp-action="create"]').click();
++  await dialog.locator(".tp-company-search-input").fill("muller inns");
++  const slaOption=popup.getByRole("option",{name:"Müller Innsbruck · SLA hinterlegt",exact:true});
++  await slaOption.waitFor();assert.equal(await slaOption.locator(".tp-sla-badge img").count(),1);
++  await slaOption.click();
++  const ticketSla=dialog.locator("[data-ticket-sla]");
++  await ticketSla.getByText("Müller SLA",{exact:true}).waitFor();
++  await ticketSla.locator("summary").click();
++  assert.match(await ticketSla.locator(".tp-rich-content").textContent(),/2 Stunden/);
++  await dialog.locator(".tp-company-search-input").fill("Zentrale 1 mit");
++  const noSla=popup.getByRole("option",{name:"Zentrale 1 mit einem sehr langen Firmennamen für die Layoutprüfung",exact:true});
++  assert.equal(await noSla.locator(".tp-sla-badge").count(),0);
++  await noSla.click();
++  assert.equal(await ticketSla.isVisible(),false);
++  await dialog.getByRole("button",{name:"Abbrechen"}).click();
+   assert.deepEqual(await page.evaluate(()=>window.errors),[]);assert.deepEqual(errors,[]);
+   console.log("Chromium "+viewport.width+"x"+viewport.height+": responsive create/edit/comment dialogs, complete rounded borders, scrollable form inside rounded shell, no nested editor scrollbars, long text expansion and shrink, clipboard preview/cancel/remove/private save/edit/comment/retry, all sort modes, filter persistence, two palettes, Enter/paste whitespace, safe stored comments anchored company search expandable 3+3 ticket history and opening existing tickets without submission passed");
+   await page.close();
+diff --git a/cloud/tests/management-menu-browser.mjs b/cloud/tests/management-menu-browser.mjs
+index 8f434f9..037382d 100644
+--- a/cloud/tests/management-menu-browser.mjs
++++ b/cloud/tests/management-menu-browser.mjs
+@@ -73,10 +73,11 @@ try{
+   // Every top-level menu entry, including future modules, must be hideable.
+   const menuKeys=await dialog.locator("[data-menu-visibility]").evaluateAll(nodes=>nodes.map(node=>node.dataset.menuVisibility));
+   assert.ok(menuKeys.includes("devices"),"IT-Geräteverwaltung must appear in the menu editor");
++  assert.ok(menuKeys.includes("sla"),"SLA must appear in the menu editor");
+   for(const key of menuKeys)await toggle('[data-menu-visibility="'+key+'"]',false);
+   await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
+   assert.equal(await page.locator(root+' > button[data-view]:not([hidden]),'+root+' > button[data-menu-group]:not([hidden])').count(),0);
+-  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),testMode?15:14);
++  assert.equal(await page.evaluate(()=>window.saved.hidden_items.length),testMode?16:15);
+   assert.ok(await customize.isVisible());await customize.click();
+   await page.locator("#tp-menu-reset").click();await page.locator("#tp-menu-save").click();await dialog.waitFor({state:"hidden"});
+   assert.deepEqual(await page.evaluate(()=>window.saved.hidden_items),[]);
