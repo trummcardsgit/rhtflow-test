@@ -22,4 +22,12 @@ replace("sw.js", 'const CACHE=CACHE_PREFIX+"v2.2.64', 'const CACHE=CACHE_PREFIX+
 replace("sw.js", "const ASSETS=[", 'const ASSETS=["./flowi.js","./flowi.css","./flowi-vice.webp","./flowi-winter.webp","./flowi-space.webp","./flowi-setup.html",')
 replace("season-design.js", 'root.classList.toggle("tp-season-active",!!d);', 'root.classList.toggle("tp-season-active",!!d);root.dataset.flowiSeason=String(d?.name||"");')
 replace("app.js", 'state.user=user||null;readTrophyPrefs();', 'state.user=user||null;document.dispatchEvent(new Event("flowi-auth-boundary"));readTrophyPrefs();')
+# Update the explicit TEST stylesheet-order contract without removing any assertions.
+test = root.parent / "tests" / "vice-city-theme-smoke.mjs"
+s = test.read_text(encoding="utf-8")
+old = '"./avatar-frames.css"],"Original theme and career styles remain first, enterprise and season styles layer on top"'
+new = '"./avatar-frames.css","./flowi.css"],"Original theme and career styles remain first, enterprise, season and FLOWI styles layer on top"'
+if s.count(old) != 1:
+    raise RuntimeError("Unexpected stylesheet order assertion")
+test.write_text(s.replace(old, new), encoding="utf-8")
 print("FLOWI TEST 2.2.65 installed; production untouched")
