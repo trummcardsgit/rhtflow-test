@@ -15,7 +15,8 @@ for name in ("vice", "winter", "space"):
     with Image.open(overlay / (name + ".webp")) as im:
         im.load()
         im.convert("RGB").save(root / ("flowi-" + name + ".webp"), "WEBP", quality=94)
-replace("index.html", "</head>", '<link rel="stylesheet" href="./flowi.css"></head>')
+# Keep avatar-frames.css last: existing browser regression contract.
+replace("index.html", '<link rel="stylesheet" href="./avatar-frames.css">', '<link rel="stylesheet" href="./flowi.css"><link rel="stylesheet" href="./avatar-frames.css">')
 replace("index.html", "</body>", '<script type="module" src="./flowi.js"></script></body>')
 replace("index.html", "connect-src 'self'", "connect-src 'self' http://127.0.0.1:11435")
 replace("sw.js", 'const CACHE=CACHE_PREFIX+"v2.2.64', 'const CACHE=CACHE_PREFIX+"v2.2.65')
@@ -26,7 +27,7 @@ replace("app.js", 'state.user=user||null;readTrophyPrefs();', 'state.user=user||
 test = root.parent / "tests" / "vice-city-theme-smoke.mjs"
 s = test.read_text(encoding="utf-8")
 old = '"./avatar-frames.css"],"Original theme and career styles remain first, enterprise and season styles layer on top"'
-new = '"./avatar-frames.css","./flowi.css"],"Original theme and career styles remain first, enterprise, season and FLOWI styles layer on top"'
+new = '"./flowi.css","./avatar-frames.css"],"Original theme and career styles remain first, FLOWI and existing styles layer on top, avatar frames remain last"'
 if s.count(old) != 1:
     raise RuntimeError("Unexpected stylesheet order assertion")
 test.write_text(s.replace(old, new), encoding="utf-8")
