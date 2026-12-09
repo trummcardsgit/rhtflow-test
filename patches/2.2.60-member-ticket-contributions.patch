@@ -1,0 +1,194 @@
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 2ed607f..17b7cb2 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.59-branding.e9d1cfb5bffe";
++const CACHE=CACHE_PREFIX+"v2.2.60-branding.e9d1cfb5bffe";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./icons/menu-tickets.webp","./icons/menu-admin.webp","./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/public/ticket-attachments.js b/cloud/public/ticket-attachments.js
+index cd7b9e5..1d06e12 100644
+--- a/cloud/public/ticket-attachments.js
++++ b/cloud/public/ticket-attachments.js
+@@ -64,8 +64,8 @@ export function ticketUploadTransport(db,config,bucketName="tp-ticket-attachment
+ }
+ export function attachmentIcon(name){const ext=String(name).split(".").pop().toLowerCase();return ext==="pdf"?"📕":/^(docx)$/.test(ext)?"📘":/^(xlsx|csv)$/.test(ext)?"📗":/^(png|jpg|jpeg|webp)$/.test(ext)?"🖼":ext==="zip"?"🗜":ext==="pptx"?"📙":"📄";}
+ export function attachmentSize(bytes){const n=Number(bytes)||0;return n>=1048576?(n/1048576).toLocaleString("de-AT",{maximumFractionDigits:1})+" MB":n>=1024?Math.ceil(n/1024)+" KB":n+" B";}
+-export function canAttach(ticket,user,admin,candidates){
+- return !!user&&["open","accepted"].includes(ticket.status)&&(ticket.creator_id===user||ticket.assignee_id===user||admin||candidates.some(c=>String(c.ticket_id)===String(ticket.id)&&c.user_id===user&&c.response==="pending"));
++export function canAttach(ticket,user){
++ return !!ticket&&!!user;
+ }
+ 
+ // Clipboard images are real private ticket attachments, never pasted HTML or data URLs.
+diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
+index 3d1621c..7fbcdf6 100644
+--- a/cloud/public/tickets.js
++++ b/cloud/public/tickets.js
+@@ -241,7 +241,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+    const finish=t.status==="accepted"&&(t.assignee_id===uid()||isAdmin());
+    const imported=data.taskLinks?.some(l=>String(l.ticket_id)===String(t.id));
+    const published=(data.publishedSolutions||[]).some(s=>s.source_ticket_id!=null&&String(s.source_ticket_id)===String(t.id));
+-   const comment=t.creator_id===uid()||t.assignee_id===uid()||can||isAdmin();
++   const comment=!!uid();
+    const edit=canEditTicketDescription(t,uid());
+    const events=data.events.filter(e=>String(e.ticket_id)===String(t.id));
+    const history=events.filter(e=>e.kind!=="comment");
+@@ -430,7 +430,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+    const fields='<div class="tp-ticket-form-meta"><label>Titel<input name="title" required maxlength="200" value="'+esc(t.title)+'"></label><label>Firma<select name="company" required>'+options(Object.fromEntries(data.companies.map(c=>[c.id,c.name])),t.company_id)+'</select></label><label>Priorität<select name="priority" required>'+options(priorities,t.priority)+'</select></label>'+workCategoryField(workCategory(t.work_category))+'</div>';
+    const canContribute=canContributeToTicket(t,uid(),isAdmin(),data.candidates);
+    const initial=canContribute?ticketDevices(id).map(d=>d.id):[];
+-   dialog("Ticket bearbeiten · #"+id,fields+ticketEditorMarkup("description","Problembeschreibung",20000,t.description)+(t.recurring_series_id?'<small>Änderungen gelten nur für dieses Ticket, nicht für die Wiederholungsserie.</small>':"")+(canContribute?devicePickerMarkup()+removalFields(ticketFiles(id).filter(canRemoveFile))+(canAttach(t,uid(),isAdmin(),data.candidates)?attachmentPicker:""):""),(f,btn)=>{
++   dialog("Ticket bearbeiten · #"+id,fields+ticketEditorMarkup("description","Problembeschreibung",20000,t.description)+(t.recurring_series_id?'<small>Änderungen gelten nur für dieses Ticket, nicht für die Wiederholungsserie.</small>':"")+(canContribute?devicePickerMarkup()+removalFields(ticketFiles(id).filter(canRemoveFile)):"")+(canAttach(t,uid())?attachmentPicker:""),(f,btn)=>{
+     const selected=f.getAll("device_ids"),changed=canContribute&&JSON.stringify([...selected].sort())!==JSON.stringify([...initial].sort());
+     const args={p_ticket:id,p_title:f.get("title"),p_company:f.get("company"),p_priority:f.get("priority"),p_description:f.get("description"),p_expected:expected,p_work_category:f.get("work_category")};
+     call(changed?"tp_edit_ticket_with_devices":"tp_edit_ticket",{...args,...(changed?{p_devices:selected,p_expected_devices:initial}:{})},btn,f.getAll("attachments").filter(file=>file.name),{removePaths:f.getAll("remove_paths")});
+@@ -479,7 +479,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+     check.addEventListener("change",sync);sync();
+    }
+   }else if(a==="comment"){
+-   const t=data?.tickets.find(x=>String(x.id)===String(id));if(!t)return;
++   const t=data?.tickets.find(x=>String(x.id)===String(id));if(!t||!uid())return;
+    dialog("Kommentar hinzufügen",ticketEditorMarkup("message","Kommentar",10000)+attachmentPicker,(f,btn)=>call("tp_add_ticket_comment",{p_ticket:id,p_message:f.get("message")},btn,f.getAll("attachments").filter(file=>file.name)));
+   }
+  }
+@@ -496,7 +496,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+   if(commentId!=null&&!c)return;
+   if(uid()!==u||!root()||hasOpenDialog())return;
+   const d=document.getElementById("tp-ticket-dialog");if(!d)return;d.classList.remove("tp-ticket-dialog-wide");d.oncancel=null;
+-  const can=c?(c.actor_id===u||isAdmin()):canAttach(t,u,isAdmin(),data.candidates),removable=f=>c?can:canRemoveFile(f);
++  const can=c?(c.actor_id===u||isAdmin()):canAttach(t,u),removable=f=>c?can:canRemoveFile(f);
+   d.innerHTML='<h2>'+(c?"Kommentar-Anhänge":"Dateianhänge · Ticket #"+esc(id))+'</h2>'+ (errors.length?'<p role="alert">Nicht hochgeladen:</p><ul>'+errors.map(e=>'<li>'+esc(e)+'</li>').join("")+'</ul>':"")+(files.length?files.map((f,i)=>'<p class="tp-attachment-file"><button type="button" data-file-index="'+i+'">'+attachmentIcon(f.filename)+' '+esc(f.filename)+' · '+attachmentSize(f.bytes)+'</button>'+(isTicketImageName(f.filename)?'<button type="button" data-image-index="'+i+'">Bild ansehen</button>':'')+(removable(f)?'<button type="button" data-remove-file="'+i+'" title="Datei löschen" aria-label="Datei löschen"><svg class="tp-season-control-icon" aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14m-12 0 1 13h8l1-13M7 5V2h6v3m-4 3v7m2-7v7"/></svg></button>':'')+'</p>').join(""):'<p>Keine Anhänge vorhanden.</p>')+(can?'<form id="tp-attachment-form">'+attachmentPicker+'<button type="submit" class="primary">Dateien hochladen</button></form>':'<p>Für diesen Bereich können keine weiteren Anhänge hochgeladen werden.</p>')+'<div data-attachment-preview hidden class="tp-attachment-preview"></div><button type="button" id="tp-ticket-cancel">Schließen</button>';
+   const form=d.querySelector("form");
+   trackMedia(d,form?mountTicketClipboard(form,{fail,initialFiles:retryFiles,canChange:()=>!busy&&uid()===u&&d.open}):null);
+diff --git a/cloud/tests/ticket-attachments-smoke.mjs b/cloud/tests/ticket-attachments-smoke.mjs
+index 7c43a1f..6de88a5 100644
+--- a/cloud/tests/ticket-attachments-smoke.mjs
++++ b/cloud/tests/ticket-attachments-smoke.mjs
+@@ -15,11 +15,11 @@ assert.equal(calls[1].opts.contentType,"application/vnd.openxmlformats-officedoc
+ assert.equal(calls[0].opts.upsert,false);
+ assert.equal((await uploadAttachments(bucket,42,"user",files,()=>false)).failed.length,3);
+ const t={id:42,creator_id:"user",status:"open"};
+-assert.equal(canAttach(t,"user",false,[]),true);
+-assert.equal(canAttach(t,"other",false,[]),false);
+-assert.equal(canAttach(t,"other",false,[{ticket_id:42,user_id:"other",response:"pending"}]),true);
+-assert.equal(canAttach({...t,status:"closed"},"user",true,[]),false);
+-assert.equal(canAttach({...t,status:"rejected"},"user",true,[]),false);
++for(const status of ["open","accepted","closed","rejected"]){
++ assert.equal(canAttach({...t,status},"another-member"),true);
++}
++assert.equal(canAttach(t,null),false);
++assert.equal(canAttach(null,"user"),false);
+ const src=readFileSync(new URL("../public/tickets.js",import.meta.url),"utf8");
+ assert.match(src,/attachmentPicker,\(f,btn\)=>createWithAttachments\(f,btn,mail,onAdopt\)/);
+ assert.ok(src.includes("await uploadAttachments(bucket,id,u,selected"));
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index 8b9a0c5..cd07588 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -390,11 +390,26 @@ try{
+   await page.locator("#tp-ticket-status").selectOption("closed");
+   await card(30).locator('[data-tp-action="edit-description"]').click();
+   await dialog.locator('[name="title"]').fill("Nachtrag zum erledigten Ticket");
+-  assert.equal(await dialog.locator('[name="attachments"],[name="device_ids"]').count(),0);
++  assert.equal(await dialog.locator('[name="attachments"]').count(),1);
++  assert.equal(await dialog.locator('[name="device_ids"]').count(),0);
+   await dialog.getByRole("button",{name:"Speichern"}).click();
+   await card(30).getByText("Nachtrag zum erledigten Ticket").waitFor();
+   assert.match(await card(30).textContent(),/Erledigt.*Bestehende Lösung/s);
+   assert.equal(await card(30).locator('[data-tp-action="close"],[data-tp-action="accept"],[data-tp-action="reassign"]').count(),0);
++  const directFile={name:"Nachtrag.txt",mimeType:"text/plain",buffer:Buffer.from("Datei zum Ticket")};
++  await card(30).locator('[data-tp-action="files"]').click();
++  await dialog.locator('input[type="file"]').setInputFiles(directFile);
++  await dialog.getByRole("button",{name:"Dateien hochladen"}).click();
++  await dialog.locator("[data-file-index]").filter({hasText:"Nachtrag.txt"}).waitFor();
++  assert.match(await page.evaluate(()=>window.uploads.at(-1).path),/^30\/u\/[^/]+Nachtrag\.txt$/);
++  await dialog.getByRole("button",{name:"Schließen",exact:true}).click();
++  await card(30).locator('[data-tp-action="comment"]').click();
++  await dialog.locator(".tp-rich-surface").fill("Nachtrag als Kommentar");
++  await dialog.locator('input[type="file"]').setInputFiles({name:"Kommentar.txt",mimeType:"text/plain",buffer:Buffer.from("Datei zum Kommentar")});
++  await dialog.getByRole("button",{name:"Speichern"}).click();
++  await card(30).locator(".tp-ticket-comment").getByText("Nachtrag als Kommentar").waitFor();
++  await card(30).locator(".tp-ticket-comment").getByRole("button",{name:/Kommentar\.txt/}).waitFor();
++  assert.match(await page.evaluate(()=>window.uploads.at(-1).path),/^30\/u\/2\/[^/]+Kommentar\.txt$/);
+   await page.evaluate(()=>window.seedResponses());
+   assert.equal(await card(1).locator(".tp-open-ticket-responses").count(),0,"Other ticket views stay unchanged");
+   await page.locator('#content [data-ticket-category="open"]').evaluate(el=>el.click());
+diff --git a/cloud/tests/ticket-member-contributions-db.mjs b/cloud/tests/ticket-member-contributions-db.mjs
+new file mode 100644
+index 0000000..e04670d
+--- /dev/null
++++ b/cloud/tests/ticket-member-contributions-db.mjs
+@@ -0,0 +1,68 @@
++import {PGlite} from "@electric-sql/pglite";
++import {readFileSync} from "node:fs";
++import assert from "node:assert/strict";
++const db=new PGlite(),run=async(q,args)=>(await db.query(q,args)).rows;
++const u="00000000-0000-4000-8000-000000000001",other="00000000-0000-4000-8000-000000000002",inactive="00000000-0000-4000-8000-000000000003";
++await db.exec(`
++create role authenticated;
++create role anon;
++create schema auth;
++create schema tp_private;
++create schema storage;
++create table public.tp_members(user_id uuid primary key,active boolean not null);
++insert into tp_members values ('${u}',true),('${other}',true),('${inactive}',false);
++create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.actor',true),'')::uuid $$;
++create function tp_private.enterprise_member() returns boolean language sql stable as $$ select exists(select 1 from public.tp_members where user_id=auth.uid() and active) and current_setting('app.mfa',true)='verified' $$;
++create function tp_private.enterprise_admin() returns boolean language sql stable as $$ select false $$;
++create function storage.foldername(text) returns text[] language sql immutable as $$ select x[1:cardinality(x)-1] from (select string_to_array($1,'/') x) a $$;
++create function storage.extension(text) returns text language sql immutable as $$ select split_part($1,'.',-1) $$;
++create table public.tp_tickets(id bigint primary key,status text,creator_id uuid);
++insert into tp_tickets select ord,status,'${other}' from unnest(array['open','accepted','closed','rejected']) with ordinality as x(status,ord);
++create table public.tp_ticket_events(id bigint generated always as identity,ticket_id bigint,actor_id uuid,kind text,message text,deleted_at timestamptz);
++insert into tp_ticket_events(ticket_id,actor_id,kind,message,deleted_at) values(3,'${other}','comment','Fremder Kommentar',null),(3,'${u}','comment','Gelöschter Kommentar',now());
++create table storage.objects(bucket_id text,name text);
++alter table storage.objects enable row level security;
++grant usage on schema storage,tp_private to authenticated;
++grant insert on storage.objects to authenticated;
++create function public.tp_add_ticket_comment(p_ticket bigint,p_message text) returns bigint language sql as $$ select null::bigint $$;
++create function tp_private.ticket_file_allowed(p_name text,p_delete boolean) returns boolean language sql as $$ select false $$;
++revoke all on function public.tp_add_ticket_comment(bigint,text),tp_private.ticket_file_allowed(text,boolean) from public,anon;
++grant execute on function public.tp_add_ticket_comment(bigint,text),tp_private.ticket_file_allowed(text,boolean) to authenticated;
++create policy files_insert on storage.objects for insert to authenticated with check(bucket_id='tp-ticket-attachments' and tp_private.ticket_file_allowed(name,false));
++`);
++await db.exec(readFileSync(process.env.RHTFLOW_MEMBER_CONTRIBUTIONS_MIGRATION||new URL("../../../migrations/202612090002_member_ticket_contributions.sql",import.meta.url),"utf8"));
++await db.exec(`set role authenticated;set app.actor='${u}';set app.mfa='verified';`);
++const comment=(t,m)=>run("select tp_add_ticket_comment($1::bigint,$2::text)::int id",[t,m]);
++const file=(path,bucket="tp-ticket-attachments")=>run("insert into storage.objects values($1,$2)",[bucket,path]);
++const allowed=async(path,del)=> (await run("select tp_private.ticket_file_allowed($1,$2) ok",[path,del]))[0].ok;
++for(const t of [1,2,3,4]){
++ const [{id}]=await comment(t,"Neuer Kommentar");
++ await file(`${t}/${u}/ticket.txt`);
++ await file(`${t}/${u}/${id}/kommentar.txt`);
++ assert.equal(await allowed(`${t}/${u}/ticket.txt`,true),true);
++ assert.equal(await allowed(`${t}/${other}/fremd.txt`,true),false);
++ await assert.rejects(file(`${t}/${other}/fremd.txt`),/row-level security/);
++ await assert.rejects(file(`${t}/${u}/${id}/blockiert.html`),/row-level security/);
++ await assert.rejects(file(`99/${u}/${id}/falsches-ticket.txt`),/row-level security/);
++ await assert.rejects(file(`${t}/${u}/ticket.txt`,"anderer-bucket"),/row-level security/);
++ if(t!==3)await assert.rejects(file(`3/${u}/${id}/falscher-kommentar.txt`),/row-level security/);
++}
++await assert.rejects(comment(99,"Kein Ticket"),/Access denied/);
++await assert.rejects(comment(3,"  \t\n "),/Invalid comment/);
++await assert.rejects(comment(3,"a".repeat(10001)),/Invalid comment/);
++await assert.rejects(file(`3/${u}/1/fremder-kommentar.txt`),/row-level security/);
++await assert.rejects(file(`3/${u}/2/geloeschter-kommentar.txt`),/row-level security/);
++assert.equal(await allowed(`3/${other}/1/fremder-kommentar.txt`,true),false);
++await db.exec("set app.mfa='stale'");
++await assert.rejects(comment(3,"Schreiben ohne MFA"),/Access denied/);
++await assert.rejects(file(`3/${u}/no-mfa.txt`),/row-level security/);
++await db.exec(`set app.mfa='verified';set app.actor='${inactive}';`);
++await assert.rejects(comment(3,"Inaktives Mitglied"),/Access denied/);
++await assert.rejects(file(`3/${inactive}/inaktiv.txt`),/row-level security/);
++await db.exec("reset role;set role anon");
++await assert.rejects(comment(3,"Anonym"),/permission denied/);
++await db.exec("reset role");
++assert.deepEqual(await run("select distinct actor_id from tp_ticket_events where id>2"),[{actor_id:u}]);
++assert.equal((await run("select count(*)::int n from storage.objects"))[0].n,8);
++await db.close();
++console.log("Any ticket: active members can comment and upload private ticket/comment files; identity, ticket association, MIME extension, ownership, MFA and delete restrictions preserved.");
