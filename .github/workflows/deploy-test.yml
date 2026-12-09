@@ -82,6 +82,9 @@ jobs:
       - name: Apply TEST company SLA overlay
         working-directory: source
         run: git apply --check ../patches/2.2.62-company-sla.patch && git apply ../patches/2.2.62-company-sla.patch
+      - name: Apply TEST full-width SLA editor overlay
+        working-directory: source
+        run: git apply --check ../patches/2.2.63-full-width-sla-editor.patch && git apply ../patches/2.2.63-full-width-sla-editor.patch
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -95,7 +98,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2262-app.js
+          node --check cloud/staging-preview/rht-v2263-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
