@@ -18,7 +18,7 @@ for name in ("vice", "winter", "space"):
 replace("index.html", "</head>", '<link rel="stylesheet" href="./flowi.css"></head>')
 replace("index.html", "</body>", '<script type="module" src="./flowi.js"></script></body>')
 replace("index.html", "connect-src 'self'", "connect-src 'self' http://127.0.0.1:11435")
-replace("sw.js", 'const CACHE=CACHE_PREFIX+"v2.2.64";', 'const CACHE=CACHE_PREFIX+"v2.2.65";')
+replace("sw.js", 'const CACHE=CACHE_PREFIX+"v2.2.64', 'const CACHE=CACHE_PREFIX+"v2.2.65')
 replace("sw.js", "const ASSETS=[", 'const ASSETS=["./flowi.js","./flowi.css","./flowi-vice.webp","./flowi-winter.webp","./flowi-space.webp","./flowi-setup.html",')
 replace("season-design.js", 'root.classList.toggle("tp-season-active",!!d);', 'root.classList.toggle("tp-season-active",!!d);root.dataset.flowiSeason=String(d?.name||"");')
 replace("app.js", 'state.user=user||null;readTrophyPrefs();', 'state.user=user||null;document.dispatchEvent(new Event("flowi-auth-boundary"));readTrophyPrefs();')
