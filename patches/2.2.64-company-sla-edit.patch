@@ -1,0 +1,212 @@
+diff --git a/cloud/public/sla.js b/cloud/public/sla.js
+index 2e99972..e08a62b 100644
+--- a/cloud/public/sla.js
++++ b/cloud/public/sla.js
+@@ -2,11 +2,12 @@ import {ticketTextHtml,ticketEditorMarkup,mountTicketEditor,syncTicketEditor} fr
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const icon='<img src="./icons/hd-sla.svg" alt="" width="24" height="24">';
+ const badge='<span class="tp-sla-badge">'+icon+'<b>SLA</b></span>';
++const pencil='<svg aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 1-4L15 2l4 4L8 17l-5 1Z"/><path d="m12 5 4 4"/></svg>';
+ const compare=(a,b)=>a.localeCompare(b,"de-AT",{sensitivity:"base",numeric:true});
+ export async function readSla(db){
+  const rows=[],size=200;
+  for(let offset=0;;offset+=size){
+-  const r=await db.from("tp_company_slas").select("id,company_id,title,body,created_at").order("id").range(offset,offset+size-1);
++  const r=await db.from("tp_company_slas").select("id,company_id,title,body,created_at,revision").order("id").range(offset,offset+size-1);
+   if(r.error)throw r.error;
+   const page=r.data||[];rows.push(...page);
+   if(page.length<size)return rows;
+@@ -48,33 +49,43 @@ export function createSlaCenter({document,db,userId,companies,notice,fail}){
+   const name=row=>names.get(String(row.company_id))||"Unbekannte Firma";
+   const list=rows.filter(r=>!company||String(r.company_id)===company).sort((a,b)=>direction*compare(name(a),name(b))||compare(a.title,b.title)||String(a.id).localeCompare(String(b.id)));
+   const target=el.querySelector("[data-sla-list]");
+-  target.innerHTML=list.length?list.map(r=>'<article class="tp-ticket-panel">'+agreement(r,name(r))+'</article>').join(""):'<p class="tp-ticket-panel">'+(company?"Für diese Firma ist noch kein SLA hinterlegt.":"Noch keine SLAs hinterlegt.")+'</p>';
++  target.innerHTML=list.length?list.map(r=>'<article class="tp-ticket-panel tp-sla-row">'+agreement(r,name(r))+'<button type="button" class="tp-ticket-edit-description tp-sla-edit" data-sla-edit="'+esc(r.id)+'" aria-label="SLA bearbeiten: '+esc(r.title)+'" title="SLA bearbeiten">'+pencil+'</button></article>').join(""):'<p class="tp-ticket-panel">'+(company?"Für diese Firma ist noch kein SLA hinterlegt.":"Noch keine SLAs hinterlegt.")+'</p>';
++  for(const button of target.querySelectorAll("[data-sla-edit]")){
++   button.onclick=()=>{
++    const row=rows.find(r=>String(r.id)===button.dataset.slaEdit);
++    if(row)openEditor(el,row);
++   };
++  }
+  }
+- function create(el){
++ function openEditor(el,row=null){
+   const d=dialog(),u=userId();
+   if(!d||d.open||u!==owner||!u)return;
+   if(!companies().length){notice("Bitte zuerst eine Firma anlegen.");return;}
+-  d.innerHTML='<form class="tp-sla-form"><h2 id="tp-sla-heading">SLA erstellen</h2><div class="tp-sla-fields"><label class="tp-sla-title">Titel<input name="title" maxlength="200" required></label><label class="tp-sla-company">Firma<select name="company" required aria-label="Firma">'+companySlaOptions(companies(),rows)+'</select></label>'+ticketEditorMarkup("sla_body","SLA",20000)+'</div><p data-sla-form-error role="alert" hidden></p><div class="tp-ticket-actions"><button data-sla-cancel type="button">Abbrechen</button><button type="submit" class="primary">Speichern</button></div></form>';
++  d.innerHTML='<form class="tp-sla-form"><h2 id="tp-sla-heading">'+(row?'SLA bearbeiten':'SLA erstellen')+'</h2><div class="tp-sla-fields"><label class="tp-sla-title">Titel<input name="title" maxlength="200" value="'+esc(row?.title||"")+'" required></label><label class="tp-sla-company">Firma<select name="company" required aria-label="Firma">'+companySlaOptions(companies(),rows)+'</select></label>'+ticketEditorMarkup("sla_body","SLA",20000,row?.body||"")+'</div><p data-sla-form-error role="alert" hidden></p><div class="tp-ticket-actions"><button data-sla-cancel type="button">Abbrechen</button><button type="submit" class="primary">Speichern</button></div></form>';
+   const form=d.querySelector("form"),editor=form.querySelector("[data-ticket-editor]"),cancel=form.querySelector("[data-sla-cancel]"),submit=form.querySelector("[type=submit]"),error=form.querySelector("[data-sla-form-error]");
++  form.elements.company.value=String(row?.company_id||"");
+   mountTicketEditor(editor);
+-  let saving=false;
+-  d.oncancel=e=>{if(saving)e.preventDefault();};
+-  cancel.onclick=()=>{if(!saving)d.close();};
++  let saving=false,conflict=false;
++  d.oncancel=e=>{if(saving)e.preventDefault();else if(conflict){e.preventDefault();cancel.click();}};
++  cancel.onclick=()=>{if(!saving){d.close();if(conflict)void open();}};
+   form.onsubmit=async e=>{
+-   e.preventDefault();if(saving||u!==userId()||!syncTicketEditor(editor))return;
++   e.preventDefault();if(saving||conflict||u!==userId()||!syncTicketEditor(editor))return;
+    const f=new FormData(form),title=String(f.get("title")||"").trim(),companyId=String(f.get("company")||""),body=String(f.get("sla_body")||"").trim();
+    if(!title||!body||!companies().some(c=>String(c.id)===companyId)){error.hidden=false;error.textContent="Bitte Titel, Firma und SLA-Text ausfüllen.";return;}
+    error.hidden=true;saving=true;submit.disabled=cancel.disabled=true;
+    try{
+-    const r=await db.from("tp_company_slas").insert({company_id:companyId,title,body}).select("id").single();
+-    if(r.error||!r.data?.id)throw r.error||Error("SLA-Speicherung nicht bestätigt");
++    const write={company_id:companyId,title,body},table=db.from("tp_company_slas");
++    const r=row?await table.update(write).eq("id",row.id).eq("revision",row.revision).select("id").maybeSingle():await table.insert(write).select("id").single();
+     if(u!==userId()||root()!==el)return;
+-    d.close();company="";
++    if(r.error)throw r.error;
++    if(row&&!r.data?.id){conflict=true;error.hidden=false;error.textContent="Dieser SLA wurde inzwischen geändert. Schließe das Formular und öffne ihn erneut, damit du keine neueren Änderungen überschreibst.";return;}
++    if(!r.data?.id)throw Error("SLA-Speicherung nicht bestätigt");
++    d.close();if(!row||company&&company!==companyId)company="";
+     notice("SLA gespeichert.");
+     await open();
+    }catch(err){
+     if(u===userId()&&root()===el){error.hidden=false;error.textContent="SLA konnte nicht gespeichert werden. Bitte erneut versuchen.";fail(err);}
+-   }finally{if(form.isConnected){saving=false;submit.disabled=cancel.disabled=false;}}
++   }finally{if(form.isConnected){saving=false;submit.disabled=conflict;cancel.disabled=false;}}
+   };
+   d.showModal();
+  }
+@@ -87,7 +98,7 @@ export function createSlaCenter({document,db,userId,companies,notice,fail}){
+   filter.value=company;sort.value=String(direction);
+   filter.onchange=()=>{company=filter.value;draw(el);};
+   sort.onchange=()=>{direction=sort.value==="-1"?-1:1;draw(el);};
+-  createButton.disabled=true;createButton.onclick=()=>create(el);
++  createButton.disabled=true;createButton.onclick=()=>openEditor(el);
+   target.textContent="SLAs werden geladen …";
+   try{
+    const next=await readSla(db);
+diff --git a/cloud/public/sw.js b/cloud/public/sw.js
+index 934052f..bdddbd6 100644
+--- a/cloud/public/sw.js
++++ b/cloud/public/sw.js
+@@ -1,6 +1,6 @@
+ const SCOPE=new URL(self.registration.scope);
+ const CACHE_PREFIX="tp-cache:"+SCOPE.pathname+":";
+-const CACHE=CACHE_PREFIX+"v2.2.63";
++const CACHE=CACHE_PREFIX+"v2.2.64";
+ const ownURL=value=>{try{const u=new URL(value,SCOPE);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname)?u.href:SCOPE.href;}catch{return SCOPE.href;}};
+ const ownRequest=value=>{try{const u=new URL(value);return u.origin===SCOPE.origin&&u.pathname.startsWith(SCOPE.pathname);}catch{return false;}};
+ const ASSETS=["./sla.js","./icons/hd-sla.svg","./invite-code-dialog.js","./exchange-inbox.js","./icons/hd-mailinbox.svg","./device-attachments.js","./entry-text-editor.js","./it-devices.js","./company-editor.js","./it-service.css","./icons/hd-devices.svg","./work-categories.js","./season-backgrounds.js","./startup-screen.js","./pwa-update.js","./avatar-render.js","./avatar-frames.css","./icons/nav-space.svg","./icons/nav-careercenter.svg","./icons/ticket-achievements/closed_5.svg","./icons/ticket-achievements/closed_25.svg","./icons/ticket-achievements/closed_75.svg","./icons/ticket-achievements/closed_150.svg","./icons/ticket-achievements/closed_250.svg","./icons/ticket-achievements/closed_500.svg","./icons/ticket-achievements/closed_1000.svg","./icons/ticket-achievements/urgent_1.svg","./icons/ticket-achievements/high_10.svg","./icons/ticket-achievements/low_10.svg","./icons/ticket-achievements/company_5.svg","./icons/ticket-achievements/comment_10.svg","./icons/ticket-achievements/comment_50.svg","./icons/ticket-achievements/edit_5.svg","./icons/ticket-achievements/accept_20.svg","./icons/ticket-achievements/resolution_15.svg","./icons/ticket-achievements/timed_10.svg","./icons/ticket-achievements/day_3.svg","./icons/ticket-achievements/days_15.svg","./icons/ticket-achievements/people_5.svg","./bp-season-admin.js","./bp-studio.js","./bp-studio.css","./bp-season-template.js","./icons/bp-winter-1.svg","./icons/bp-winter-2.svg","./icons/bp-winter-3.svg","./icons/bp-winter-4.svg","./icons/bp-winter-5.svg","./icons/bp-winter-6.svg","./icons/bp-winter-7.svg","./icons/bp-winter-8.svg","./icons/bp-winter-9.svg","./icons/bp-winter-10.svg","./icons/bp-winter-11.svg","./icons/bp-winter-12.svg","./icons/bp-winter-13.svg","./icons/bp-winter-14.svg","./icons/bp-winter-15.svg","./icons/bp-winter-16.svg","./icons/bp-winter-17.svg","./icons/bp-winter-18.svg","./icons/bp-winter-19.svg","./icons/bp-winter-20.svg","./icons/bp-winter-21.svg","./icons/bp-winter-22.svg","./icons/bp-winter-23.svg","./icons/bp-winter-24.svg","./icons/bp-winter-25.svg","./icons/bp-winter-26.svg","./icons/bp-winter-27.svg","./icons/bp-winter-28.svg","./icons/bp-winter-29.svg","./icons/bp-winter-30.svg","./season-design.js","./season-palette.js","./season-preview.js","./season-editor.css","./bp-member-cosmetics.js","./bp-test-art.js","./bp-master-motion.js","./bp-art.js","./icons/bp-reward-1.svg","./icons/bp-reward-2.svg","./icons/bp-reward-3.svg","./icons/bp-reward-4.svg","./icons/bp-reward-5.svg","./icons/bp-reward-6.svg","./icons/bp-reward-7.svg","./icons/bp-reward-8.svg","./icons/bp-reward-9.svg","./icons/bp-reward-10.svg","./icons/bp-reward-11.svg","./icons/bp-reward-12.svg","./icons/bp-reward-13.svg","./icons/bp-reward-14.svg","./icons/bp-reward-15.svg","./icons/bp-reward-16.svg","./icons/bp-reward-17.svg","./icons/bp-reward-18.svg","./icons/bp-reward-19.svg","./icons/bp-reward-20.svg","./icons/bp-reward-21.svg","./icons/bp-reward-22.svg","./icons/bp-reward-23.svg","./icons/bp-reward-24.svg","./icons/bp-reward-25.svg","./icons/bp-reward-26.svg","./icons/bp-reward-27.svg","./icons/bp-reward-28.svg","./icons/bp-reward-29.svg","./icons/bp-reward-30.svg","./icons/calling-card-0.svg","./icons/calling-card-3.svg","./icons/calling-card-11.svg","./icons/calling-card-21.svg","./icons/calling-card-30.svg","./bp-inventory.js","./icons/hd-inventory.avif","./battlepass.js","./rhtflow-21.js","./icons/hd-statistics.avif","./ticket-text-editor.js","./vendor/docx-9.15.3.js","./vendor/mammoth-1.13.0.js","./vendor/supabase-2.95.3.js","./frame-guard.js","./ticket-filter-preferences.js","./profile-avatar.js","./profile-card-viewer.js","./profile-card-viewer.css","./icons/profile-card-demo.svg","./menu-preferences.js","./mfa.js","./trophy-showcases.js","./activation.js","./ticket-attachments.js","./solution-admin.js","./recovery.js","./ticket-awards.js","./icons/ticket-award-1.svg","./icons/ticket-award-10.svg","./icons/ticket-award-50.svg","./icons/ticket-award-100.svg","./admin.js","./admin.css","./icons/hd-admin.svg","./tickets.js","./tickets.css","./icons/hd-tickets.svg","./trophies.js","./icons/trophies/manifest.json","./icons/trophies/trophy-1.svg","./icons/trophies/trophy-2.svg","./icons/trophies/trophy-3.svg","./icons/trophies/trophy-4.svg","./icons/trophies/trophy-5.svg","./icons/trophies/trophy-6.svg","./icons/trophies/trophy-7.svg","./icons/trophies/trophy-8.svg","./icons/trophies/trophy-9.svg","./icons/trophies/trophy-10.svg","./icons/trophies/trophy-11.svg","./icons/trophies/trophy-12.svg","./icons/trophies/trophy-13.svg","./icons/trophies/trophy-14.svg","./icons/trophies/trophy-15.svg","./icons/trophies/trophy-16.svg","./icons/trophies/trophy-17.svg","./icons/trophies/trophy-18.svg","./icons/trophies/trophy-19.svg","./icons/trophies/trophy-20.svg","./icons/trophies/trophy-21.svg","./icons/trophies/trophy-22.svg","./icons/trophies/trophy-23.svg","./icons/trophies/trophy-24.svg","./icons/trophies/trophy-25.svg","./icons/trophies/trophy-26.svg","./icons/trophies/trophy-27.svg","./icons/trophies/trophy-28.svg","./icons/trophies/trophy-29.svg","./icons/trophies/trophy-30.svg","./icons/trophies/trophy-31.svg","./icons/trophies/trophy-32.svg","./icons/trophies/trophy-33.svg","./icons/trophies/trophy-34.svg","./icons/trophies/trophy-35.svg","./icons/trophies/trophy-36.svg","./icons/trophies/trophy-37.svg","./icons/trophies/trophy-38.svg","./icons/trophies/trophy-39.svg","./icons/trophies/trophy-40.svg","./icons/trophies/trophy-41.svg","./icons/trophies/trophy-42.svg","./icons/trophies/trophy-43.svg","./icons/trophies/trophy-44.svg","./icons/trophies/trophy-45.svg","./icons/trophies/trophy-46.svg","./icons/trophies/trophy-47.svg","./icons/trophies/trophy-48.svg","./icons/trophies/trophy-49.svg","./icons/trophies/trophy-50.svg","./icons/hd-dashboard.svg","./icons/hd-tasks.svg","./icons/hd-notes.svg","./icons/hd-solutions.svg","./icons/hd-projects.svg","./icons/hd-documents.svg","./icons/hd-companies.svg","./icons/hd-settings.svg","./icons/hd-career.svg","./","./index.html","./styles.css","./vice-city-theme.css","./game-progression.css","./game-progression.js","./prestige-icons.js","./prestige-admin.js","./prestige-admin.css","./app.js","./company-search.js","./due-presets.js","./extended.js","./task-projects.js","./table-editor.js","./dictation.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/icon-maskable-512.png","./icons/logo-full.webp","./icons/nav-vicecity.webp","./icons/nav-dashboard.webp","./icons/nav-tasks.webp","./icons/nav-notes.webp","./icons/nav-career.webp","./icons/nav-solutions.webp","./icons/nav-projects.webp","./icons/nav-documents.webp","./icons/nav-companies.webp","./icons/nav-settings.webp","./icons/prestige-1.webp","./icons/prestige-2.webp","./icons/prestige-3.webp","./icons/prestige-4.webp","./icons/prestige-5.webp","./icons/prestige-6.webp","./icons/prestige-7.webp","./icons/prestige-8.webp","./icons/prestige-9.webp","./icons/prestige-10.webp","./icons/prestige-master.webp"];
+diff --git a/cloud/public/tickets.css b/cloud/public/tickets.css
+index 8957655..dfb7f7b 100644
+--- a/cloud/public/tickets.css
++++ b/cloud/public/tickets.css
+@@ -520,3 +520,7 @@ dialog.tp-sla-dialog{box-sizing:border-box;width:min(1140px,calc(100vw - 24px));
+ .tp-sla-fields .tp-rich-surface{width:100%;height:auto;min-height:clamp(200px,32dvh,350px);max-height:none;overflow:visible}
+ .tp-sla-form .tp-ticket-actions{justify-content:flex-end}
+ @media(max-width:700px){.tp-sla-fields{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "company" "editor";gap:12px}.tp-sla-nav-art{width:23px;height:23px}.tp-sla-form .tp-ticket-actions button{flex:1}}
++
++.tp-sla-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
++.tp-sla-row .tp-sla-agreement{flex:1;min-width:0}
++.tp-sla-row .tp-sla-edit{display:inline-grid;place-items:center;flex:0 0 auto;min-width:40px;min-height:40px;color:var(--season-accent,var(--season-ui-accent,#eb9eff));border-color:var(--season-border,var(--season-ui-border,#795787))}
+diff --git a/cloud/tests/company-sla-db.mjs b/cloud/tests/company-sla-db.mjs
+index 61c2213..0378bd4 100644
+--- a/cloud/tests/company-sla-db.mjs
++++ b/cloud/tests/company-sla-db.mjs
+@@ -51,5 +51,28 @@ assert.deepEqual(await run("select id from tp_company_slas"),[]);
+ await assert.rejects(add(company,"Inaktiv","Text"),/row-level security/);
+ await db.exec("reset role;set role anon");
+ await assert.rejects(run("select id from tp_company_slas"),/permission denied/);
++await db.exec("reset role");
++await db.exec(readFileSync(process.env.RHTFLOW_SLA_EDIT_MIGRATION||new URL("../../../migrations/202612090005_company_sla_edit.sql",import.meta.url),"utf8"));
++await db.exec(`set role authenticated;set app.actor='${u}';set app.mfa='verified';`);
++const update=rev=>run("update tp_company_slas set title='Neu' where id=1 and revision=$1 returning title,revision,updated_by,updated_at,created_by",[rev]);
++const changed=(await update(1))[0];
++assert.equal(changed.title,"Neu");
++assert.equal(changed.revision,2);
++assert.equal(changed.updated_by,u);
++assert.equal(changed.created_by,u);
++assert.ok(changed.updated_at);
++assert.deepEqual(await update(1),[],"A stale edit cannot match the stored revision");
++await assert.rejects(run("update tp_company_slas set revision=1"),/permission denied/);
++await assert.rejects(run("update tp_company_slas set created_by=null"),/permission denied/);
++await assert.rejects(run("delete from tp_company_slas"),/permission denied/);
++await db.exec("set app.mfa='stale'");
++assert.deepEqual(await update(2),[]);
++await db.exec(`set app.mfa='verified';set app.actor='${v}';`);
++assert.deepEqual(await update(2),[]);
++await db.exec("reset role;set role anon");
++await assert.rejects(update(2),/permission denied/);
++await db.exec("reset role");
++assert.equal((await run("select revision from tp_company_slas where id=1"))[0].revision,2);
++console.log("Company SLA edit: authenticated fields only, revision conflict, immutable creator/delete, audit and MFA checks passed.");
+ await db.close();
+ console.log("Company SLAs: member read/create with fresh MFA, immutable author and rows, validation, company relation, menu persistence, Season icon key and anonymous isolation verified.");
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index 53a2e13..05a1032 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -35,7 +35,17 @@ const db={functions:{async invoke(name){window.calls.push({fn:name});return {dat
+  async list(path){const prefix=path+"/",children=new Map();for(const f of window.uploads){if(!f.path.startsWith(prefix))continue;const rest=f.path.slice(prefix.length),parts=rest.split("/");children.set(parts[0],{name:parts[0],id:parts.length===1?"mock-file":null});}return {data:[...children.values()]};},
+  async download(path){const match=window.uploads.find(f=>f.path===path);return match?{data:match.file}:{error:Error("Missing mock image")};}};
+  }},from(table){
+- if(table==="tp_company_slas"){let row;return {select(){return this},order(){return this},async range(){return {data:structuredClone(fixture.tp_company_slas||[])}},insert(value){row={...value,id:2};return this},async single(){(fixture.tp_company_slas??=[]).push(row);return {data:{id:row.id}}}};}
++ if(table==="tp_company_slas"){
++  let row,change,id,revision;
++  return {select(){return this},order(){return this},async range(){return {data:structuredClone(fixture.tp_company_slas||[])}},
++   insert(value){row={...value,id:2,revision:1};return this},
++   update(value){change=value;return this},
++   eq(field,value){if(field==="id")id=value;if(field==="revision")revision=value;return this},
++   async single(){(fixture.tp_company_slas??=[]).push(row);return {data:{id:row.id}}},
++   async maybeSingle(){const current=fixture.tp_company_slas.find(r=>r.id===id&&r.revision===revision);if(!current)return {data:null};
++    Object.assign(current,change,{revision:revision+1});return {data:{id}}}
++  };
++ }
+  if(table==="tp_ticket_filter_preferences"){let draft;return {select(){return this},eq(){return this},async range(){window.reads++;return {data:window.prefs?[window.prefs]:[]}},upsert(value){draft=value;return this},async single(){window.prefs=structuredClone(draft);return {data:{category:draft.category}}}};}
+  return {select(){return this},eq(){return this},order(){return this},async range(){window.reads++;if(table==="tp_ticket_attachment_index")return {data:window.uploads.map(x=>{const p=x.path.split("/");return {ticket_id:p[0],uploader:p[1],comment_id:p.length===4?p[2]:null,path:x.path,filename:p.at(-1).slice(37),bytes:x.file.size};})};return {data:structuredClone(fixture[table]||[])}}};
+  },async rpc(fn,args){
+@@ -59,9 +69,10 @@ window.showInbox=async()=>{
+ const mount=async()=>{document.getElementById("content").innerHTML=center.page();await center.open()};
+ const sla=createSlaCenter({document,db,userId:()=>"u",companies:()=>fixture.tp_companies,notice(){},fail:e=>window.errors.push(e.message)});
+ window.showSla=async()=>{
+- fixture.tp_company_slas=[{id:1,company_id:"c",title:"Standard-SLA",body:"[[b]]Rückmeldung[[/b]] innerhalb eines Werktags."}];
++ fixture.tp_company_slas=[{id:1,company_id:"c",revision:1,title:"Standard-SLA",body:"[[b]]Rückmeldung[[/b]] innerhalb eines Werktags."}];
+  document.getElementById("content").innerHTML=sla.page();await sla.open();
+ };
++window.simulateSlaUpdate=()=>{fixture.tp_company_slas[1].revision++;};
+ window.showTickets=mount;
+ window.reopen=async()=>{center.reset();center.setMenuVisible(true);await mount()};
+ window.theme=palette=>applySeasonDesign(document,palette?{name:"Browser regression",assets:{},palette}:null,"tickets");
+@@ -469,6 +480,25 @@ try{
+   await slaList.locator("summary").click();
+   assert.match(await slaList.locator(".tp-rich-content").textContent(),/2 Stunden <img src=x>/);
+   assert.equal(await slaList.locator(".tp-rich-content img").count(),0);
++  const pencil=slaList.getByRole("button",{name:"SLA bearbeiten: Müller SLA",exact:true});
++  await pencil.click();
++  await slaDialog.getByRole("heading",{name:"SLA bearbeiten",exact:true}).waitFor();
++  assert.equal(await slaDialog.locator('[name="title"]').inputValue(),"Müller SLA");
++  assert.equal(await slaDialog.locator('[name="company"]').inputValue(),"b");
++  assert.match(await slaDialog.locator(".tp-rich-surface").textContent(),/2 Stunden/);
++  await slaDialog.locator('[name="title"]').fill("Müller SLA aktualisiert");
++  await slaDialog.locator(".tp-rich-surface").fill("3 Stunden");
++  await slaDialog.getByRole("button",{name:"Speichern"}).click();
++  await slaList.getByText("Müller SLA aktualisiert",{exact:true}).waitFor();
++  assert.equal(await slaList.locator("summary").count(),1,"Edit must not insert a new SLA");
++  await slaList.getByRole("button",{name:"SLA bearbeiten: Müller SLA aktualisiert",exact:true}).click();
++  await page.evaluate(()=>window.simulateSlaUpdate());
++  await slaDialog.locator('[name="title"]').fill("Veralteter Versuch");
++  await slaDialog.getByRole("button",{name:"Speichern"}).click();
++  await slaDialog.getByText(/inzwischen geändert/).waitFor();
++  assert.ok(await slaDialog.getByRole("button",{name:"Speichern"}).isDisabled());
++  await slaDialog.getByRole("button",{name:"Abbrechen"}).click();
++  await slaList.getByText("Müller SLA aktualisiert",{exact:true}).waitFor();
+   await page.evaluate(()=>window.showTickets());
+   await page.locator('[data-tp-action="create"]').click();
+   await dialog.locator(".tp-company-search-input").fill("muller inns");
+@@ -476,9 +506,9 @@ try{
+   await slaOption.waitFor();assert.equal(await slaOption.locator(".tp-sla-badge img").count(),1);
+   await slaOption.click();
+   const ticketSla=dialog.locator("[data-ticket-sla]");
+-  await ticketSla.getByText("Müller SLA",{exact:true}).waitFor();
++  await ticketSla.getByText("Müller SLA aktualisiert",{exact:true}).waitFor();
+   await ticketSla.locator("summary").click();
+-  assert.match(await ticketSla.locator(".tp-rich-content").textContent(),/2 Stunden/);
++  assert.match(await ticketSla.locator(".tp-rich-content").textContent(),/3 Stunden/);
+   await dialog.locator(".tp-company-search-input").fill("Zentrale 1 mit");
+   const noSla=popup.getByRole("option",{name:"Zentrale 1 mit einem sehr langen Firmennamen für die Layoutprüfung",exact:true});
+   assert.equal(await noSla.locator(".tp-sla-badge").count(),0);
