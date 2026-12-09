@@ -1,7 +1,7 @@
 // TEST only: no database access or stored conversations.
 const ENDPOINT="http://127.0.0.1:11435";
 const ASSETS={vice:"./flowi-vice.webp",winter:"./flowi-winter.webp",space:"./flowi-space.webp"};
-export function avatarFor(name){return /winter|schnee|snow|ice/i.test(name)?"winter":/space|galax|kosmos|astro/i.test(name)?"space":"vice";}
+export function avatarFor(name){return /winter|schnee|snow|\bice\b/i.test(name)?"winter":/space|galax|kosmos|astro/i.test(name)?"space":"vice";}
 export function mountFlowi(doc=document,win=window){
  const app=doc.getElementById("app");if(!app||doc.getElementById("flowi-root"))return;
  const root=doc.createElement("div");root.id="flowi-root";root.hidden=true;

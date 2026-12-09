@@ -16,6 +16,7 @@ root.querySelector("#flowi-orb").click();
 assert.equal(root.querySelector("#flowi-panel").hidden,false);
 assert.ok(root.querySelector("[type=submit]").disabled);
 assert.equal(avatarFor("Winter Royale"),"winter");
+assert.equal(avatarFor("Vice City"),"vice");
 assert.equal(avatarFor("Space"),"space");
 d.documentElement.dataset.flowiSeason="Winter Royale";
 await Promise.resolve();
