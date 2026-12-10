@@ -29,3 +29,5 @@
 .fi-help{font-size:11px;color:var(--fi-m);padding:0 12px 9px;background:var(--fi-s)}
 @media(max-width:600px){#flowi-orb{width:62px;height:62px}#flowi-panel{height:min(600px,calc(100dvh - 24px));border-radius:18px}}
 @media(prefers-reduced-motion:reduce){#flowi-root #flowi-orb{animation:none}}
+
+#flowi-root #fi-mode{width:100%;padding:8px 10px;border:1px solid var(--fi-line);border-radius:10px;background:var(--season-input,var(--fi-bg));color:var(--fi-t);font:inherit}

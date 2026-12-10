@@ -1,5 +1,8 @@
 // TEST only: no database access or stored conversations.
-const ENDPOINT="http://127.0.0.1:11435";
+export const CONNECTIONS=Object.freeze({
+ company:Object.freeze({url:"https://flowi.rhtflow.test:11435",space:"local",label:"Firmenserver"}),
+ local:Object.freeze({url:"http://127.0.0.1:11435",space:"loopback",label:"Dieser PC"})
+});
 const ASSETS={vice:"./flowi-vice.webp",winter:"./flowi-winter.webp",space:"./flowi-space.webp"};
 export function avatarFor(name){return /winter|schnee|snow|\bice\b/i.test(name)?"winter":/space|galax|kosmos|astro/i.test(name)?"space":"vice";}
 export function mountFlowi(doc=document,win=window){
@@ -9,12 +12,12 @@ export function mountFlowi(doc=document,win=window){
  <section id="flowi-panel" hidden role="region" aria-label="FLOWI Chat">
  <header class="fi-head"><img alt=""><div class="fi-title"><strong>FLOWI</strong><small>Dein RHTFLOW Assistent</small></div><button class="fi-tool" data-action="pair" title="Lokale Verbindung" aria-label="Lokale Verbindung">⚙</button><button class="fi-tool" data-action="clear" title="Neuer Chat" aria-label="Neuer Chat">＋</button><button class="fi-tool" data-action="max" title="Vergrößern" aria-label="Vergrößern">⛶</button><button class="fi-tool" data-action="close" title="Minimieren" aria-label="Minimieren">✕</button></header>
  <div class="fi-status" role="status"><span class="fi-dot"></span><span id="fi-status-text">Nicht verbunden · lokale KI</span></div>
- <div class="fi-pair" hidden><p>Starte den FLOWI Connector auf diesem PC und füge den angezeigten Verbindungscode ein. <a href="./flowi-setup.html" target="_blank" rel="noopener noreferrer">Einrichtung</a></p><input type="password" id="fi-token" autocomplete="off" spellcheck="false" placeholder="Verbindungscode" aria-label="Verbindungscode"><button class="fi-send" data-action="connect">Lokal verbinden</button><button class="fi-tool" data-action="disconnect">Verbindung trennen</button></div>
+ <div class="fi-pair" hidden><p>Verbinde dich mit dem zentralen FLOWI-Server im Firmennetz oder VPN. Gib deinen persönlichen Verbindungscode ein. <a href="./flowi-setup.html" target="_blank" rel="noopener noreferrer">Einrichtung</a></p><label for="fi-mode">Verbindung</label><select id="fi-mode" aria-label="FLOWI Verbindung"><option value="company">Firmenserver</option><option value="local">Dieser PC (lokaler Test)</option></select><input type="password" id="fi-token" autocomplete="off" spellcheck="false" placeholder="Verbindungscode" aria-label="Verbindungscode"><button class="fi-send" data-action="connect">Verbinden</button><button class="fi-tool" data-action="disconnect">Verbindung trennen</button></div>
  <div class="fi-log" role="log" aria-live="polite"></div><form class="fi-compose"><textarea maxlength="4000" aria-label="Nachricht" placeholder="Nachricht an FLOWI …" rows="1"></textarea><button class="fi-send" type="submit" disabled aria-label="Senden">➤</button><button class="fi-tool" type="button" data-action="stop" hidden aria-label="Antwort stoppen">■</button></form>
  <div class="fi-help">TEST · keine automatische Übertragung von Ticket- oder Kundendaten.</div></section>`;
  doc.body.append(root);
- const q=s=>root.querySelector(s),orb=q("#flowi-orb"),panel=q("#flowi-panel"),log=q(".fi-log"),form=q("form"),input=q("textarea"),send=q("[type=submit]"),pair=q(".fi-pair"),tokenInput=q("#fi-token"),stop=q('[data-action="stop"]'),status=q("#fi-status-text");
- let token="",history=[],request=null,online=false,busy=false,epoch=0,avatar="vice",drag=null,ignoreClick=false,position=null,health=null;
+ const q=s=>root.querySelector(s),orb=q("#flowi-orb"),panel=q("#flowi-panel"),log=q(".fi-log"),form=q("form"),input=q("textarea"),send=q("[type=submit]"),pair=q(".fi-pair"),tokenInput=q("#fi-token"),mode=q("#fi-mode"),stop=q('[data-action="stop"]'),status=q("#fi-status-text");
+ let connection=CONNECTIONS.company,token="",history=[],request=null,online=false,busy=false,epoch=0,avatar="vice",drag=null,ignoreClick=false,position=null,health=null;
  try{const p=JSON.parse(win.localStorage.getItem("rhtflow-test-flowi-position")||"null");if(Number.isFinite(p?.x)&&Number.isFinite(p?.y))position=p;}catch{}
  const updateAvatar=()=>{avatar=avatarFor(doc.documentElement.dataset.flowiSeason||"");root.querySelectorAll("img").forEach(i=>i.src=ASSETS[avatar]);};
  const setStatus=(value,text)=>{online=value;root.dataset.online=String(value);status.textContent=text;send.disabled=!online||busy||!input.value.trim();};
@@ -30,6 +33,7 @@ export function mountFlowi(doc=document,win=window){
  function add(role,text){const m=doc.createElement("div");m.className="fi-msg "+role;if(role==="assistant"){const img=doc.createElement("img");img.alt="FLOWI";img.src=ASSETS[avatar];m.append(img);}const body=doc.createElement("div");body.className="fi-bubble";const t=doc.createElement("span");t.textContent=text;body.append(t);const time=doc.createElement("small");time.className="fi-time";time.textContent=new Date().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});body.append(time);m.append(body);log.append(m);log.scrollTop=log.scrollHeight;return t;}
  function resetChat(){epoch++;request?.abort();request=null;history=[];setBusy(false);log.replaceChildren();input.value="";add("assistant","Servus! Ich bin FLOWI, dein lokaler RHTFLOW-Assistent. Wie kann ich dir helfen?");send.disabled=true;}
  function disconnect(){health?.abort();health=null;token="";tokenInput.value="";resetChat();setStatus(false,"Nicht verbunden · lokale KI");pair.hidden=false;}
+ mode.addEventListener("change",()=>{disconnect();connection=CONNECTIONS[mode.value]||CONNECTIONS.company;});
  function auth(){const visible=!app.hidden&&!app.classList.contains("hidden");if(!visible&&!root.hidden){disconnect();open(false);}root.hidden=!visible;if(visible)place();}
  doc.addEventListener("flowi-auth-boundary",()=>{disconnect();open(false);queueMicrotask(auth);});
  new win.MutationObserver(auth).observe(app,{attributes:true,attributeFilter:["class","hidden"]});
@@ -47,15 +51,16 @@ export function mountFlowi(doc=document,win=window){
  async function connect(){
   const value=tokenInput.value.trim();if(!/^[A-Za-z0-9_-]{32,100}$/.test(value)){setStatus(false,"Bitte den vollständigen Verbindungscode eingeben.");return;}
   health?.abort();const controller=new AbortController();health=controller;const timer=setTimeout(()=>controller.abort(),10000);
-  try{setStatus(false,"Prüfe lokale Verbindung …");const r=await win.fetch(ENDPOINT+"/health",{headers:{Authorization:"Bearer "+value},credentials:"omit",cache:"no-store",redirect:"error",signal:controller.signal});if(!r.ok)throw Error();const data=await r.json();if(data.model!=="qwen3.5:2b"||data.ready!==true)throw Error();if(health!==controller||root.hidden)return;token=value;tokenInput.value="";setStatus(true,"Online · Ollama · Qwen 3.5 2B");pair.hidden=true;input.focus();}
-  catch{if(health===controller){token="";setStatus(false,"Offline · Connector, Code und Browserfreigabe prüfen");}}finally{clearTimeout(timer);if(health===controller)health=null;}
+  try{setStatus(false,"Prüfe "+connection.label+" …");const r=await win.fetch(connection.url+"/health",{headers:{Authorization:"Bearer "+value},targetAddressSpace:connection.space,credentials:"omit",cache:"no-store",redirect:"error",signal:controller.signal});if(!r.ok)throw Error(r.status===403?"Verbindungscode oder Netzwerk nicht zugelassen":r.status===503?"Ollama oder KI-Modell nicht erreichbar":"HTTP "+r.status);const data=await r.json();if(data.model!=="qwen3.5:2b"||data.ready!==true)throw Error();if(health!==controller||root.hidden)return;token=value;tokenInput.value="";setStatus(true,"Online · "+connection.label+" · Qwen 3.5 2B");pair.hidden=true;input.focus();}
+  catch(e){if(health===controller){token="";setStatus(false,"Offline · "+(e instanceof TypeError?(connection.space==="local"?"Firmennetz/VPN, DNS, Zertifikat oder Netzwerkfreigabe prüfen":"Connector oder Loopback-Freigabe prüfen"):(e.name==="AbortError"?"Zeitüberschreitung":e.message||"Verbindung prüfen")));}}finally{clearTimeout(timer);if(health===controller)health=null;}
  }
  root.addEventListener("click",e=>{const a=e.target.closest("[data-action]")?.dataset.action;if(a==="close")open(false);if(a==="pair")pair.hidden=!pair.hidden;if(a==="max"){panel.classList.toggle("fi-max");place();}if(a==="clear")resetChat();if(a==="connect")void connect();if(a==="disconnect")disconnect();if(a==="stop")request?.abort();});
  form.addEventListener("submit",async e=>{
   e.preventDefault();const text=input.value.trim();if(!text||!online||busy||!token)return;
   input.value="";add("user",text);const answer=add("assistant","");const controller=new AbortController();request=controller;const current=epoch;setBusy(true);let output="",done=false;
   try{
-   const r=await win.fetch(ENDPOINT+"/chat",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:text}]}),credentials:"omit",cache:"no-store",redirect:"error",signal:controller.signal});
+   const r=await win.fetch(connection.url+"/chat",{targetAddressSpace:connection.space,method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:text}]}),credentials:"omit",cache:"no-store",redirect:"error",signal:controller.signal});
+   if(r.status===429){if(epoch===current){answer.textContent="FLOWI beantwortet gerade eine andere Anfrage. Bitte versuche es erneut.";input.value=text;}return;}
    if(!r.ok||!r.body)throw Error();
    const reader=r.body.getReader(),decoder=new TextDecoder();let buffer="";
    const processLine=line=>{if(!line.trim())return;const item=JSON.parse(line);if(item.error)throw Error();if(typeof item.message?.content==="string"){output+=item.message.content;if(epoch===current){answer.textContent=output;log.scrollTop=log.scrollHeight;}}if(item.done===true)done=true;};
