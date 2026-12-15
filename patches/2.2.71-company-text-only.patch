@@ -1,0 +1,65 @@
+diff --git a/cloud/public/company-color.js b/cloud/public/company-color.js
+index 4c92bf6..c4e330e 100644
+--- a/cloud/public/company-color.js
++++ b/cloud/public/company-color.js
+@@ -5,16 +5,17 @@ export function companyColor(value){
+ export function companyColorStyle(value){
+  const color=companyColor(value);
+  if(!color)return "";
+- const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(color.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+- const backdrop=.2126*r+.7152*g+.0722*b>=.179?"#000000":"#ffffff";
+- return "--tp-company-ink:"+color+";--tp-company-paper:"+backdrop;
++ return "--tp-company-ink:"+color;
+ }
+ export function applyCompanyColor(element,value){
+- const style=companyColorStyle(value);
+- if(style)element.setAttribute("data-company-color","");
+- else element.removeAttribute("data-company-color");
+- const [ink,paper]=style.split(";").map(x=>x.split(":")[1]);
+- for(const [key,val] of [["--tp-company-ink",ink],["--tp-company-paper",paper]])if(val)element.style.setProperty(key,val);else element.style.removeProperty(key);
++ const color=companyColor(value);
++ if(color){
++  element.setAttribute("data-company-color","");
++  element.style.setProperty("--tp-company-ink",color);
++ }else{
++  element.removeAttribute("data-company-color");
++  element.style.removeProperty("--tp-company-ink");
++ }
+ }
+ export function companyLabel(row,fallback="Unbekannte Firma"){
+  const name=escape(row?.name||fallback),style=companyColorStyle(row?.display_color);
+diff --git a/cloud/public/tickets.css b/cloud/public/tickets.css
+index 28038c8..ca111d4 100644
+--- a/cloud/public/tickets.css
++++ b/cloud/public/tickets.css
+@@ -536,16 +536,10 @@ dialog.tp-sla-dialog{box-sizing:border-box;width:min(1140px,calc(100vw - 24px));
+ .tp-ticket-card[data-ticket-folded="true"] > :not(.tp-ticket-head,h3,.tp-ticket-captured,.tp-open-ticket-responses),
+ .tp-ticket-card[data-ticket-folded="true"] :is(.tp-ticket-number,.tp-ticket-edit-description){display:none}
+ 
+-/* Explicit company labels keep their exact chosen color against a readable backdrop. */
++/* A custom company color affects text only, not the season surfaces. */
+ .tp-company-colored-label[data-company-color],
+ .tp-company-search-input[data-company-color]:not(:focus),
+-#company-color-preview[data-company-color]{
+- color:var(--tp-company-ink)!important;
+- background:var(--tp-company-paper)!important;
+-}
+-.tp-company-colored-label[data-company-color],#company-color-preview[data-company-color]{
+- padding:.04em .28em;border-radius:.32em;box-decoration-break:clone;-webkit-box-decoration-break:clone;overflow-wrap:anywhere;
+-}
++#company-color-preview[data-company-color]{color:var(--tp-company-ink)!important}
+ .tp-company-color-fields{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:.35rem 0}
+ .tp-company-color-fields label{display:flex;align-items:center;gap:.45rem;margin:0}
+ #company-color{width:3.2rem;min-height:2rem;padding:.15rem;cursor:pointer}
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index d62af42..5c5ac71 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -156,6 +156,7 @@ try{
+   };
+   assert.deepEqual(await page.locator(".tp-ticket-card").evaluateAll(cards=>cards.map(c=>c.dataset.ticketFolded)),["true","true","true","true"],"All tickets start folded even after fresh sign-in");
+   assert.equal(await card(1).locator(".tp-ticket-company [data-company-color]").evaluate(e=>getComputedStyle(e).color),"rgb(68, 102, 170)");
++  assert.equal(await card(1).locator(".tp-ticket-company [data-company-color]").evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)","No opaque background behind company text");
+   const dialog=page.locator("#tp-ticket-dialog");
+   const checkGeometry=async()=>{
+    await dialog.waitFor({state:"visible"});const box=await dialog.boundingBox(),rich=await dialog.locator(".tp-rich-surface").boundingBox();
