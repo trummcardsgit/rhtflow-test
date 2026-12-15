@@ -1,0 +1,136 @@
+diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
+index 3aea58e..ba43477 100644
+--- a/cloud/public/tickets.js
++++ b/cloud/public/tickets.js
+@@ -99,7 +99,7 @@ export const ticketCategories=[["all","All Tickets"],["open","Open Tickets"],["m
+ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,ticketOrder=()=>[],customizeOrder=()=>{},openDevice=()=>{},uploadConfig=null,openExistingFromMail=()=>{},canOpenMailDraft=()=>false}){
+  let data=null,tab="all",firm="",status="open",search="",sort="newest",busy=false,epoch=0,focusId="",polling=false,menuVisible=false,stats={days:"30",company:"",scope:"mine"};
+  let preferences=new Map(),prefsReady=false,prefsSaving=false,prefsGeneration=0,restorePending=true;
+- const foldedTickets=new Set();
++ const expandedTickets=new Set();
+  let checkSave=null,clipboardDraft=null,attachmentPreview=null,mediaGeneration=0;
+  const transport=ticketUploadTransport(db,uploadConfig),uploadOptions=commentId=>({commentId,transport,onProgress:p=>clipboardDraft?.progress(p)});
+  const ticketDevices=id=>(data?.deviceLinks||[]).filter(l=>String(l.ticket_id)===String(id)).map(l=>(data?.devices||[]).find(d=>d.id===l.device_id)).filter(Boolean);
+@@ -165,13 +165,13 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+  }
+  function selectCategory(key){
+   if(!ticketCategories.some(([id])=>id===key)||!root()||busy||prefsSaving||hasOpenDialog())return;
+-  tab=key;restoreFilters();restorePending=!prefsReady;draw();syncMenu();
++  expandedTickets.clear();tab=key;restoreFilters();restorePending=!prefsReady;draw();syncMenu();
+  }
+  document.getElementById("tp-ticket-subnav")?.addEventListener("click",e=>{
+   const button=e.target.closest("[data-ticket-category]");
+   if(button)selectCategory(button.dataset.ticketCategory);
+  });
+- function reset(){foldedTickets.clear();clearTicketMedia();stats={days:"30",company:"",scope:"mine"};epoch++;prefsGeneration++;preferences=new Map();prefsReady=false;prefsSaving=false;restorePending=true;focusId="";data=null;tab="all";firm="";status="open";search="";sort="newest";busy=false;checkSave=null;setMenuVisible(false)}
++ function reset(){expandedTickets.clear();clearTicketMedia();stats={days:"30",company:"",scope:"mine"};epoch++;prefsGeneration++;preferences=new Map();prefsReady=false;prefsSaving=false;restorePending=true;focusId="";data=null;tab="all";firm="";status="open";search="";sort="newest";busy=false;checkSave=null;setMenuVisible(false)}
+  async function read(background=false){
+   if(hasOpenDialog()||isChecklistSaving())return;
+   const u=uid(),token=++epoch;if(!u)return;const filterRevision=prefsGeneration;
+@@ -221,7 +221,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+  }
+  function page(mode="tickets"){if(mode==="mail-inbox")return '<section id="tp-ticket-root" data-mode="mail-inbox"><dialog id="tp-ticket-dialog" class="tp-ticket-dialog"></dialog></section>';return '<section id="tp-ticket-root" data-mode="'+(mode==="statistics"?"statistics":"tickets")+'" class="tp-ticket-center"><p>Daten werden geladen …</p></section>'}
+  function error(e){if(hasOpenDialog()||isChecklistSaving()){console.warn("Ticket refresh failed while dialog open",e);return;}if(root())root().innerHTML='<div class="tp-ticket-panel"><p>Ticket-Center nicht verfügbar. Die Enterprise-Datenbank muss eingerichtet sein.</p><button type="button" id="tp-ticket-retry">Erneut laden</button></div>';document.getElementById("tp-ticket-retry")?.addEventListener("click",()=>open());fail(e)}
+- function open(id="",{useLoaded=false}={}){if(hasOpenDialog()||isChecklistSaving())return Promise.resolve();if(id){foldedTickets.delete(String(id));restorePending=false;focusId=String(id);tab="all";firm="";status="";search=""}syncMenu();if(data){draw();if(useLoaded)return Promise.resolve();}return read().catch(error)}
++ function open(id="",{useLoaded=false}={}){if(hasOpenDialog()||isChecklistSaving())return Promise.resolve();expandedTickets.clear();if(id){expandedTickets.add(String(id));restorePending=false;focusId=String(id);tab="all";firm="";status="";search=""}syncMenu();if(data){draw();if(useLoaded)return Promise.resolve();}return read().catch(error)}
+  function draw(){
+   const el=root();if(!el||!data||hasOpenDialog()||isChecklistSaving())return;
+   if(el.dataset.mode==="mail-inbox")return;
+@@ -248,15 +248,15 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+    const events=data.events.filter(e=>String(e.ticket_id)===String(t.id));
+    const history=events.filter(e=>e.kind!=="comment");
+    const directFiles=ticketFiles(t.id),linked=ticketDevices(t.id);
+-   const folded=foldedTickets.has(String(t.id)),foldLabel=folded?"Ticket aufklappen":"Ticket einklappen";
++   const folded=!expandedTickets.has(String(t.id)),foldLabel=folded?"Ticket aufklappen":"Ticket einklappen";
+    const captured=t.created_at?'<time datetime="'+esc(t.created_at)+'">'+esc(date(t.created_at))+'</time>':"–";
+    return '<article data-ticket-folded="'+folded+'" data-ticket-id="'+esc(t.id)+'" class="tp-ticket-panel tp-ticket-card '+esc(t.priority)+'"><div class="tp-ticket-head"><div class="tp-ticket-identity"><small class="tp-ticket-number">#'+esc(t.id)+'</small><strong class="tp-ticket-company">'+esc(company(t.company_id))+'</strong></div><span class="tp-ticket-head-actions">'+(edit?'<button type="button" class="tp-ticket-edit-description" data-tp-action="edit-description" data-id="'+esc(t.id)+'" title="Ticket bearbeiten" aria-label="Ticket bearbeiten">✎</button>':'')+'<span class="tp-ticket-priority">'+esc(priorities[t.priority]||t.priority)+'</span><button type="button" class="tp-ticket-fold" aria-expanded="'+!folded+'" aria-label="'+foldLabel+'" title="'+foldLabel+'"><svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 5-5 5 5"/></svg></button></span></div><h3>'+esc(t.title)+'</h3><div class="tp-ticket-captured">Erfasst: '+captured+'</div>'+workCategoryBadge(t.work_category)+(t.recurring_series_id?'<span class="tp-recurring-badge">↻ Wiederkehrendes Ticket · '+esc(t.recurring_occurrence||"")+'</span>':"")+'<div class="tp-ticket-description tp-rich-content">'+ticketTextHtml(t.description,edit)+'</div>'+(edit&&hasTicketChecklist(t.description)?'<small class="tp-checklist-autosave" role="status">Checkliste · automatisch gespeichert</small>':'')+timerMarkup(t,data.times||[],uid())+'<div class="tp-ticket-meta"><b>'+esc(statuses[t.status]||t.status)+'</b><span>Erstellt von: '+person(t.creator_id)+'</span><span>'+esc(date(t.created_at))+'</span>'+(t.assignee_id?'<span>Bearbeiter: '+person(t.assignee_id)+'</span>':'')+'</div>'+(tab==="open"?openTicketResponseMarkup(cs,uid(),name):"")+(linked.length?'<div class="tp-device-links"><small>IT-Geräte:</small>'+linked.map(d=>'<button type="button" class="subtle" data-tp-action="device" data-id="'+esc(d.id)+'" title="'+esc(d.name)+'"><svg class="tp-season-device-icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1.7"/><path d="M8 11.5v2m-3 0h6"/></svg><span>'+esc(deviceLabel(d))+'</span></button>').join("")+'</div>':'')+ticketCommentsMarkup(events,person,data.files||[],uid(),isAdmin(),canContributeToTicket(t,uid(),isAdmin(),cs))+'<details><summary>Zuweisungen und Verlauf</summary>'+cs.map(c=>'<p>'+person(c.user_id)+' · '+esc(({pending:"Wartet",accepted:"Angenommen",declined:"Abgelehnt",withdrawn:"Anderweitig vergeben"})[c.response]||c.response)+'</p>').join("")+history.map(e=>'<div class="tp-ticket-event"><small>'+esc(date(e.created_at))+' · '+(e.actor_id?person(e.actor_id):"System")+' · '+esc(({created:"Erstellt",accepted:"Angenommen",declined:"Abgelehnt",closed:"Abgeschlossen",ticket_edited:"Ticketdaten bearbeitet",description_edited:"Beschreibung bearbeitet",five_day_reminder:"5-Tage-Erinnerung"})[e.kind]||e.kind)+'</small><div class="tp-rich-content">'+esc(e.message)+'</div></div>').join("")+'</details>'+(t.resolution?'<div class="tp-ticket-resolution"><b>Lösung</b><p>'+esc(t.resolution)+'</p></div>':'')+'<div class="tp-ticket-actions">'+(can?'<button type="button" data-tp-action="accept" data-id="'+esc(t.id)+'">✓ Annehmen</button><button type="button" data-tp-action="decline" data-id="'+esc(t.id)+'">× Ablehnen</button>':'')+(finish?'<button type="button" data-tp-action="close" data-id="'+esc(t.id)+'">Ticket abschließen</button>':'')+(t.status==="accepted"&&t.assignee_id===uid()?'<button type="button" data-tp-action="task" data-id="'+esc(t.id)+'" '+(imported?'disabled':'')+'>'+(imported?'Als Aufgabe übernommen':'Als Aufgabe übernehmen')+'</button>':'')+(t.status==="closed"&&(t.assignee_id===uid()||isAdmin())?(published?'<span class="pill green" role="status">✓ In Lösungsdatenbank übernommen</span>':'<button type="button" data-tp-action="publish" data-id="'+esc(t.id)+'">In Lösungsdatenbank übernehmen</button>'):'')+(comment?'<button type="button" data-tp-action="comment" data-id="'+esc(t.id)+'">Kommentar hinzufügen</button>':'')+((t.status!=="closed"&&(t.creator_id===uid()||t.assignee_id===uid()||isAdmin()))?'<button type="button" data-tp-action="reassign" data-id="'+esc(t.id)+'">Weiterleiten</button>':'')+(t.recurring_series_id&&t.creator_id===uid()?'<button type="button" data-tp-action="stop-recurring" data-id="'+esc(t.id)+'">Wiederholung beenden</button>':"")+'<button type="button" data-tp-action="files" data-id="'+esc(t.id)+'">📎 Anhänge'+(directFiles.length?' ('+directFiles.length+')':'')+'</button>'+'</div></article>';
+   }).join("")||'<p class="tp-ticket-panel">Keine Tickets in dieser Ansicht.</p>')+'</div><dialog id="tp-ticket-dialog" class="tp-ticket-dialog"></dialog>';
+   if(focusId){const match=[...el.querySelectorAll("[data-ticket-id]")].find(x=>x.dataset.ticketId===focusId);if(match){match.tabIndex=-1;match.focus({preventScroll:true});match.scrollIntoView?.({block:"center"});focusId=""}}
+   el.querySelectorAll(".tp-ticket-fold").forEach(button=>button.onclick=()=>{
+    const card=button.closest("[data-ticket-id]"),id=card.dataset.ticketId;
+-   const folded=!foldedTickets.has(id),label=folded?"Ticket aufklappen":"Ticket einklappen";
+-   if(folded)foldedTickets.add(id);else foldedTickets.delete(id);
++   const folded=expandedTickets.has(id),label=folded?"Ticket aufklappen":"Ticket einklappen";
++   if(folded)expandedTickets.delete(id);else expandedTickets.add(id);
+    card.dataset.ticketFolded=String(folded);
+    button.setAttribute("aria-expanded",String(!folded));button.setAttribute("aria-label",label);button.title=label;
+   });
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index d1e0943..ca41f24 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -150,6 +150,11 @@ try{
+   await page.locator('[data-tp-action="save-filter"]').click();await page.waitForFunction(()=>window.prefs?.sort_filter==="priority-high"&&!document.querySelector('[data-tp-action="save-filter"]').disabled);
+   await page.evaluate(()=>window.reopen());assert.equal(await page.locator("#tp-ticket-sort").inputValue(),"priority-high");assert.deepEqual(await ids(),[1,3,4,2]);
+   const card=id=>page.locator('[data-ticket-id="'+id+'"]');
++  const expandCard=async id=>{
++   const target=card(id).locator('.tp-ticket-fold[aria-expanded="false"]');
++   if(await target.isVisible())await target.click();
++  };
++  assert.deepEqual(await page.locator(".tp-ticket-card").evaluateAll(cards=>cards.map(c=>c.dataset.ticketFolded)),["true","true","true","true"],"All tickets start folded even after fresh sign-in");
+   const dialog=page.locator("#tp-ticket-dialog");
+   const checkGeometry=async()=>{
+    await dialog.waitFor({state:"visible"});const box=await dialog.boundingBox(),rich=await dialog.locator(".tp-rich-surface").boundingBox();
+@@ -276,6 +281,7 @@ try{
+   assert.equal(await page.evaluate(()=>window.uploads.length),1);
+   assert.match(await page.evaluate(()=>window.uploads[0].path),/^5\/u\/[a-f0-9-]{36}-Screenshot-[a-f0-9-]+\.png$/);
+   assert.equal(await page.evaluate(()=>window.uploads[0].opts.contentType),"image/png");
++  await expandCard(5);
+   await card(5).locator('[data-tp-action="files"]').click();
+   await dialog.getByRole("button",{name:"Bild ansehen"}).click();
+   await page.waitForFunction(()=>document.querySelector("[data-attachment-preview] img")?.naturalWidth===32);
+@@ -301,6 +307,7 @@ try{
+   await dialog.locator("#tp-ticket-cancel").click();
+   // A second palette uses the same dimensions and theme variables.
+   await page.evaluate(()=>window.theme({background:"#0b2433",surface:"#193645",text:"#e9faff",accent:"#80d6e8",secondary:"#accdff"}));
++  await expandCard(1);
+   await card(1).locator('[data-tp-action="edit-description"]').click();await checkGeometry();
+   assert.equal(await dialog.locator('[name="title"]').inputValue(),"Dringend");
+   assert.equal(await dialog.locator('[name="work_category"]').inputValue(),"IT");
+@@ -346,6 +353,7 @@ try{
+   await latestTicket.press("Enter");
+   await dialog.waitFor({state:"hidden"});
+   await card(17).waitFor();
++  assert.equal(await card(17).locator(".tp-ticket-description").isVisible(),true,"Direct navigation expands the target ticket");
+   assert.equal(await card(17).evaluate(el=>el===document.activeElement),true);
+   assert.equal(await page.locator("#tp-ticket-status").inputValue(),"");
+   assert.equal(prompts,0,"Picking a company alone does not require confirmation");
+@@ -412,6 +420,7 @@ try{
+   assert.match(await card(30).textContent(),/Erledigt.*Bestehende Lösung/s);
+   assert.equal(await card(30).locator('[data-tp-action="close"],[data-tp-action="accept"],[data-tp-action="reassign"]').count(),0);
+   const directFile={name:"Nachtrag.txt",mimeType:"text/plain",buffer:Buffer.from("Datei zum Ticket")};
++  await expandCard(30);
+   await card(30).locator('[data-tp-action="files"]').click();
+   await dialog.locator('input[type="file"]').setInputFiles(directFile);
+   await dialog.getByRole("button",{name:"Dateien hochladen"}).click();
+@@ -430,6 +439,8 @@ try{
+   await page.locator('#content [data-ticket-category="open"]').evaluate(el=>el.click());
+   const summary=card(1).locator(".tp-open-ticket-responses");
+   const fold=card(1).getByRole("button",{name:"Ticket einklappen"});
++  assert.equal(await card(1).locator(".tp-ticket-description").isVisible(),false,"Entering Open Tickets starts folded");
++  await expandCard(1);
+   const beforeFold=await card(1).boundingBox();
+   await fold.click();
+   const expand=card(1).getByRole("button",{name:"Ticket aufklappen"});
+@@ -443,7 +454,7 @@ try{
+   assert.equal(await card(1).locator(".tp-ticket-captured").isVisible(),true);
+   assert.equal(await summary.isVisible(),true,"Open assignment cues remain visible");
+   assert.ok((await card(1).boundingBox()).height<beforeFold.height);
+-  assert.equal(await card(2).locator(".tp-ticket-description").isVisible(),true,"Other tickets stay open");
++  assert.equal(await card(2).locator(".tp-ticket-description").isVisible(),false,"Other tickets stay folded");
+   await expand.press("Enter");
+   assert.equal(await fold.getAttribute("aria-expanded"),"true");
+   assert.equal(await card(1).locator(".tp-ticket-description").isVisible(),true);
+diff --git a/cloud/tests/ticket-season-browser.mjs b/cloud/tests/ticket-season-browser.mjs
+index b7563a8..be3d618 100644
+--- a/cloud/tests/ticket-season-browser.mjs
++++ b/cloud/tests/ticket-season-browser.mjs
+@@ -39,6 +39,8 @@ try{
+  const page=await browser.newPage(); for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+   await page.setViewportSize(viewport);const errors=[];const track=e=>errors.push(e.message);page.on("pageerror",track);
+   await page.goto("http://127.0.0.1:"+server.address().port);await page.waitForFunction(()=>window.ready);
++  const expand=page.locator('.tp-ticket-card .tp-ticket-fold[aria-expanded="false"]');
++  if(await expand.count())await expand.click();
+   const control=name=>page.locator('.tp-ticket-card [data-tp-action="'+name+'"]');
+   const styles=el=>el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundImage,s.borderTopColor,s.color,s.minHeight,s.fontSize]});
+   const actions=["close","task","comment","reassign","files","edit-comment","delete-comment","device","open-file"];
