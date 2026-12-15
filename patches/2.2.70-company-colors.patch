@@ -1,0 +1,425 @@
+diff --git a/cloud/public/app.js b/cloud/public/app.js
+index 0e479c0..50f8ea5 100644
+--- a/cloud/public/app.js
++++ b/cloud/public/app.js
+@@ -1,3 +1,4 @@
++import {companyById,companyLabel,uniqueCompanyByName} from "./company-color.js";
+ import {createSlaCenter} from "./sla.js";
+ import {createInviteCodeDialog} from "./invite-code-dialog.js";
+ import {createExchangeInbox} from "./exchange-inbox.js";
+@@ -121,7 +122,7 @@ async function loadMenuPreferences(uid){
+ }
+ const ticketCenter=createTicketCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,refreshApp:load,ticketOrder:()=>menuPrefs.ticket_order,customizeOrder:()=>openMenuEditor(true),uploadConfig:cfg,canOpenMailDraft:()=>allowedMenu("mailinbox",state.isAdmin),openExistingFromMail:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},openDevice:id=>{nav("devices");void devices.open(id);}});
+ const slaCenter=createSlaCenter({document,db,userId:()=>state.user?.id,companies:()=>state.companies,notice,fail});
+-const mailInbox=createExchangeInbox({document,db,allowed:()=>!!state.user&&allowedMenu("mailinbox",state.isAdmin),openDraft:ticketCenter.openMailDraft,notice});
++const mailInbox=createExchangeInbox({document,db,allowed:()=>!!state.user&&allowedMenu("mailinbox",state.isAdmin),openDraft:ticketCenter.openMailDraft,companies:()=>state.companies,notice});
+ const devices=createDeviceCenter({db,config:cfg,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,companies:()=>state.companies,members:()=>state.members,openTicket:id=>{const url=new URL(location.href);url.searchParams.set("ticket",id);history.replaceState(null,"",url);nav("tickets");},notice,fail});
+ const companyEditor=createCompanyEditor({document,db,userId:()=>state.user?.id,notice,fail,refresh:load});
+ const adminCenter=createAdminCenter({db,userId:()=>state.user?.id,isAdmin:()=>state.isAdmin,notice,fail,settingsPanel:()=>invitePanel(),cancelInvitation:async row=>{
+@@ -180,7 +181,8 @@ const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
+ const fmt=x=>x?new Date(x).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"–";
+ const inDate=x=>{if(!x)return "";const d=new Date(x),p=x=>String(x).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes());};
+ const iso=x=>x?new Date(x).toISOString():null;
+-const company=id=>state.companies.find(c=>c.id===id)?.name||"Unbekannte Firma";
++const companyRow=id=>companyById(state.companies,id);
++const company=id=>companyRow(id)?.name||"Unbekannte Firma";
+ const active=()=>state.entries.filter(x=>x.kind==="task"&&x.status==="open");
+ const overdue=e=>e.kind==="task"&&e.status==="open"&&e.due_at&&Date.parse(e.due_at)<Date.now();
+ const today=e=>e.due_at&&new Date(e.due_at).toDateString()===new Date().toDateString();
+@@ -428,7 +430,7 @@ function nav(view){if(!state.user||(view!=="account"&&!allowedMenu(view,state.is
+ bindMenuGroups(document);
+ document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.view)));
+ function chip(value,extra){return '<span class="pill '+(extra||"")+'">'+esc(value)+"</span>";}
+-function row(e){let meta=chip(company(e.company_id),"gold")+chip(e.kind==="note"?"Notiz":"Aufgabe")+(e.kind==="task"?workCategoryBadge(e.work_category):"");
++function row(e){let meta='<span class="pill gold">'+companyLabel(companyRow(e.company_id))+'</span>'+chip(e.kind==="note"?"Notiz":"Aufgabe")+(e.kind==="task"?workCategoryBadge(e.work_category):"");
+ if(e.kind==="task"&&e.project_id)meta+=chip("📁 "+features.projectName(e.project_id),"");
+ if(e.kind==="task")meta+=chip(e.status==="done"?"Erledigt":overdue(e)?"Überfällig":"Offen",e.status==="done"?"green":overdue(e)?"red":"");
+ if(e.priority==="high")meta+=chip("Dringend","red");
+@@ -464,7 +466,7 @@ function solutionResults(){
+  return '<div class="panel"><h2>📖 Lösungsdatenbank</h2><p>Hier findest du dokumentierte Problemlösungen aus erledigten Aufgaben und Tickets.</p>'+
+  '<div class="toolbar"><input id="search" type="search" aria-label="Lösungen durchsuchen" placeholder="Problem, Fehlermeldung oder Lösungsbegriff suchen …" value="'+esc(state.search)+'"><select id="solution-category-filter" aria-label="Lösungen nach Kategorie filtern">'+workCategoryOptions(state.solutionCategory,true)+'</select></div>'+
+  '<p class="counter" style="margin-top:10px">'+filtered.length+' Lösungen gefunden</p></div>'+
+- (filtered.length?filtered.map(s=>'<article class="item"><div class="meta"><span class="pill gold">'+esc(s.company_name||"Ohne Firma")+'</span>'+workCategoryBadge(s.work_category)+(s.source_ticket_id!=null?'<span class="pill">Ticket #'+esc(s.source_ticket_id)+'</span>':'')+'<span>'+esc(fmt(s.updated_at))+'</span></div>'+
++ (filtered.length?filtered.map(s=>'<article class="item"><div class="meta"><span class="pill gold">'+companyLabel(uniqueCompanyByName(state.companies,s.company_name),s.company_name||"Ohne Firma")+'</span>'+workCategoryBadge(s.work_category)+(s.source_ticket_id!=null?'<span class="pill">Ticket #'+esc(s.source_ticket_id)+'</span>':'')+'<span>'+esc(fmt(s.updated_at))+'</span></div>'+
+  '<h3>'+esc(s.problem_title)+'</h3><p class="muted">Erstellt von: '+memberLabel(s.owner_id,state.members?.find(m=>m.user_id===s.owner_id)?.display_name||"Ehemaliger Mitarbeiter")+'</p>'+
+  (s.problem_description?'<p><strong>Problembeschreibung:</strong> '+esc(s.problem_description)+'</p>':'')+
+  '<div style="border-left:3px solid var(--season-success,#e2af48);padding:12px;background:var(--season-raised,#242630);border-radius:9px"><strong>✔ Lösung</strong><p style="margin:8px 0 0;white-space:pre-wrap">'+esc(s.solution_text)+'</p></div>'+
+@@ -493,7 +495,7 @@ function openResolution(entry){
+  toggleSolutionFields();
+  $("solution-dialog").showModal();
+ }
+-function companies(){return '<div class="toolbar"><button id="new-company" class="primary">+ Firma anlegen</button><span class="counter">'+state.companies.length+' gemeinsame Firmen</span></div><div class="grid2">'+(state.companies.map(c=>'<article class="item"><h3 class="company-badge">'+esc(c.name)+'</h3>'+companyContactsMarkup(c)+'<span class="counter">'+state.entries.filter(e=>e.company_id===c.id&&e.kind==="task"&&e.status==="open").length+' eigene offene Aufgaben</span><div class="actions"><button data-company-edit="'+esc(c.id)+'">Details / Bearbeiten</button>'+(state.isAdmin?'<button data-company-delete="'+esc(c.id)+'" class="danger">Löschen</button>':'')+'</div></article>').join("")||'<div class="empty">Noch keine Firma angelegt.</div>')+"</div>";}
++function companies(){return '<div class="toolbar"><button id="new-company" class="primary">+ Firma anlegen</button><span class="counter">'+state.companies.length+' gemeinsame Firmen</span></div><div class="grid2">'+(state.companies.map(c=>'<article class="item"><h3 class="company-badge">'+companyLabel(c)+'</h3>'+companyContactsMarkup(c)+'<span class="counter">'+state.entries.filter(e=>e.company_id===c.id&&e.kind==="task"&&e.status==="open").length+' eigene offene Aufgaben</span><div class="actions"><button data-company-edit="'+esc(c.id)+'">Details / Bearbeiten</button>'+(state.isAdmin?'<button data-company-delete="'+esc(c.id)+'" class="danger">Löschen</button>':'')+'</div></article>').join("")||'<div class="empty">Noch keine Firma angelegt.</div>')+"</div>";}
+ function invitePanel(){
+  const admin=state.isAdmin?
+  '<div class="panel"><h2>Benutzer einladen</h2><p>Nur du als Administrator kannst weitere Personen freischalten. Erstelle einen persönlichen Aktivierungscode und übergib ihn vertraulich. Neue Konten erhalten die Mitarbeiterrolle.</p>'+
+@@ -849,4 +851,4 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator
+ window.addEventListener("online",refreshSeason);
+ if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("controllerchange",()=>{seasonPwaRevision="";refreshSeason();});
+ 
+-installCompanySearch(document);
++installCompanySearch(document,id=>companyById(state.companies,id));
+diff --git a/cloud/public/company-color.js b/cloud/public/company-color.js
+new file mode 100644
+index 0000000..4c92bf6
+--- /dev/null
++++ b/cloud/public/company-color.js
+@@ -0,0 +1,30 @@
++const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
++export function companyColor(value){
++ return typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():null;
++}
++export function companyColorStyle(value){
++ const color=companyColor(value);
++ if(!color)return "";
++ const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(color.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
++ const backdrop=.2126*r+.7152*g+.0722*b>=.179?"#000000":"#ffffff";
++ return "--tp-company-ink:"+color+";--tp-company-paper:"+backdrop;
++}
++export function applyCompanyColor(element,value){
++ const style=companyColorStyle(value);
++ if(style)element.setAttribute("data-company-color","");
++ else element.removeAttribute("data-company-color");
++ const [ink,paper]=style.split(";").map(x=>x.split(":")[1]);
++ for(const [key,val] of [["--tp-company-ink",ink],["--tp-company-paper",paper]])if(val)element.style.setProperty(key,val);else element.style.removeProperty(key);
++}
++export function companyLabel(row,fallback="Unbekannte Firma"){
++ const name=escape(row?.name||fallback),style=companyColorStyle(row?.display_color);
++ return style?'<span class="tp-company-colored-label" data-company-color style="'+style+'">'+name+'</span>':name;
++}
++export function companyById(rows,id){
++ return id==null||id===""?undefined:(rows||[]).find(c=>String(c.id)===String(id));
++}
++export function uniqueCompanyByName(rows,name){
++ if(!name)return undefined;
++ const matches=rows.filter(c=>c.name===name);
++ return matches.length===1?matches[0]:undefined;
++}
+diff --git a/cloud/public/company-editor.js b/cloud/public/company-editor.js
+index b45c3df..d339ba1 100644
+--- a/cloud/public/company-editor.js
++++ b/cloud/public/company-editor.js
+@@ -1,3 +1,4 @@
++import {applyCompanyColor,companyColor} from "./company-color.js";
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ export function companyContactsMarkup(c){
+  const contact=(suffix,n)=>{const name=c["contact"+suffix],email=c["email"+suffix],phone=c["phone"+suffix];const tel=String(phone||"").replace(/[^+0-9]/g,"");return '<div class="tp-company-contact"><small>Ansprechpartner '+n+'</small><strong>'+esc(name||"–")+'</strong>'+(email?'<a href="mailto:'+esc(encodeURIComponent(email).replace(/%40/g,"@"))+'">'+esc(email)+'</a>':'')+(phone?'<a href="tel:'+esc(tel)+'">'+esc(phone)+'</a>':'')+'</div>';};
+@@ -5,12 +6,15 @@ export function companyContactsMarkup(c){
+ }
+ export function createCompanyEditor({document,db,userId,notice,fail,refresh}){
+  const $=id=>document.getElementById(id),dialog=$("company-editor"),form=$("company-form"),password=$("company-phone-password"),status=$("company-secret-status"),eye=$("company-secret-eye"),copy=$("company-secret-copy"),clear=$("company-secret-clear");
++ const useColor=$("company-use-color"),color=$("company-color"),preview=$("company-color-preview");
++ function drawColor(){color.disabled=!useColor.checked;preview.textContent=$("company-name").value.trim()||"Vorschau";applyCompanyColor(preview,useColor.checked?color.value:null);}
++ useColor.addEventListener("change",drawColor);color.addEventListener("input",drawColor);$("company-name").addEventListener("input",drawColor);
+  let generation=0,dirty=false,loaded=false,busy=false;
+  const setStatus=s=>{status.textContent=s;};
+  function hide(){password.type="password";eye.textContent="👁 Anzeigen";eye.setAttribute("aria-label","Telefonkennwort anzeigen");}
+  function wipe(){generation++;password.value="";hide();dirty=false;loaded=false;setStatus("");}
+  function reset(){wipe();if(dialog.open)dialog.close();}
+- function open(c){wipe();$("company-id").value=c?.id||"";for(const k of ["name","contact","phone","email","contact2","phone2","email2"])$("company-"+k).value=c?.[k]||"";password.placeholder=c?"Unverändert – zum Anzeigen das Augen-Icon nutzen":"Optional";clear.disabled=!c;copy.disabled=!c;dialog.showModal();}
++ function open(c){wipe();$("company-id").value=c?.id||"";for(const k of ["name","contact","phone","email","contact2","phone2","email2"])$("company-"+k).value=c?.[k]||"";const savedColor=companyColor(c?.display_color);useColor.checked=!!savedColor;color.value=savedColor||"#59b9ef";drawColor();password.placeholder=c?"Unverändert – zum Anzeigen das Augen-Icon nutzen":"Optional";clear.disabled=!c;copy.disabled=!c;dialog.showModal();}
+  async function readPassword(){
+   if(loaded||dirty||!$("company-id").value)return password.value;
+   const u=userId(),e=generation,company=$("company-id").value;
+@@ -27,6 +31,7 @@ export function createCompanyEditor({document,db,userId,notice,fail,refresh}){
+  form.addEventListener("submit",async e=>{
+   e.preventDefault();if(busy||!userId())return;
+   const u=userId(),token=generation,id=$("company-id").value,values=Object.fromEntries(["name","contact","phone","email","contact2","phone2","email2"].map(k=>[k,$("company-"+k).value.trim()]));
++  values.display_color=useColor.checked?companyColor(color.value):null;
+   const secret=password.value,change=dirty,b=form.querySelector("button.primary");busy=true;b.disabled=true;
+   const current=()=>dialog.open&&generation===token&&userId()===u;
+   try{
+diff --git a/cloud/public/company-search.js b/cloud/public/company-search.js
+index adfbf13..dada07e 100644
+--- a/cloud/public/company-search.js
++++ b/cloud/public/company-search.js
+@@ -1,3 +1,4 @@
++import {applyCompanyColor} from "./company-color.js";
+ // The native select remains the source of permitted companies and the submitted value.
+ const selector='select#entry-company,select#task-company-filter,select#tp-project-company,select#tp-project-company-choice,select#tp-ticket-firm,select#tp21-company,select[name="company"],select[name="company_id"],select[data-device-filter="firm"]';
+ const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("de").trim();
+@@ -6,7 +7,7 @@ export function matchingCompanies(options,query=""){
+  return Array.from(options).filter(o=>!o.disabled&&!o.hidden&&words.every(w=>normalize(o.text).includes(w)))
+   .sort((a,b)=>a.value===b.value?0:a.value===""?-1:b.value===""?1:a.text.localeCompare(b.text,"de",{numeric:true,sensitivity:"base"}));
+ }
+-export function installCompanySearch(doc){
++export function installCompanySearch(doc,lookupCompany=()=>undefined){
+  const win=doc.defaultView,viewport=win.visualViewport,mounted=new WeakMap();let sequence=0,current=null;
+  function mount(select){
+   if(mounted.has(select))return mounted.get(select);
+@@ -22,6 +23,7 @@ export function installCompanySearch(doc){
+   let opened=false,results=[],active=-1,restoringFocus=false;
+   const selected=()=>select.selectedOptions[0]?.text||"";
+   function sync(){
++   applyCompanyColor(input,lookupCompany(select.value)?.display_color);
+    if(input.disabled!==select.disabled){input.disabled=select.disabled;if(input.disabled&&opened)close();}
+    if(!opened)input.value=selected();
+   }
+@@ -57,12 +59,16 @@ export function installCompanySearch(doc){
+   function close(){
+    opened=false;if(current===controller)current=null;
+    if(topLayer&&popup.matches(":popover-open"))popup.hidePopover();
+-   popup.hidden=true;feedback.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");input.value=selected();active=-1;
++   popup.hidden=true;feedback.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");input.value=selected();active=-1;sync();
+   }
+   function annotate(item,option){
+-   if(option.dataset.sla!=="true"||item.querySelector(".tp-sla-badge"))return;
+-   const name=doc.createElement("span"),tag=doc.createElement("span"),icon=doc.createElement("img");
+-   name.className="tp-company-name";name.textContent=option.text;
++   const color=lookupCompany(option.value)?.display_color,hasSla=option.dataset.sla==="true";
++   if(!color&&!hasSla&&!item.querySelector(".tp-company-name"))return;
++   let name=item.querySelector(".tp-company-name");
++   if(!name){name=doc.createElement("span");name.className="tp-company-name tp-company-colored-label";name.textContent=option.text;item.replaceChildren(name);}
++   applyCompanyColor(name,color);
++   if(!hasSla||item.querySelector(".tp-sla-badge"))return;
++   const tag=doc.createElement("span"),icon=doc.createElement("img");
+    tag.className="tp-sla-badge";icon.src="./icons/hd-sla.svg";icon.alt="";
+    tag.append(icon,doc.createTextNode("SLA"));item.replaceChildren(name,tag);
+    item.setAttribute("aria-label",option.text+" · SLA hinterlegt");
+diff --git a/cloud/public/exchange-inbox.js b/cloud/public/exchange-inbox.js
+index 863e233..0d72400 100644
+--- a/cloud/public/exchange-inbox.js
++++ b/cloud/public/exchange-inbox.js
+@@ -1,6 +1,7 @@
++import {companyById,companyLabel} from "./company-color.js";
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const stamp=new Intl.DateTimeFormat("de-AT",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Vienna"});
+-export function createExchangeInbox({document,db,allowed,openDraft,notice}){
++export function createExchangeInbox({document,db,allowed,openDraft,notice,companies=()=>[]}){
+  let archived=false,version=0,syncing=false,syncResult=null;
+  const root=()=>document.getElementById("tp-exchange-inbox");
+  function page(){return '<section id="tp-exchange-inbox" class="tp-ticket-panel"><p role="status">E-Mail-Vorschläge werden geladen …</p></section>';}
+@@ -43,7 +44,7 @@ export function createExchangeInbox({document,db,allowed,openDraft,notice}){
+    el.innerHTML=controls+resultMarkup()+'<p class="muted">Nur Vorschläge. Es werden keine E-Mails verschickt, verschoben oder gelöscht.</p>'+
+     (rows.length?'<div class="tp-mail-list">'+rows.map((m,i)=>{
+      const time=new Date(m.received_at);
+-     return '<article class="tp-ticket-card tp-ticket-panel"><div class="tp-ticket-head"><div><h3>'+esc(m.subject)+'</h3><small>'+esc(m.sender||"Unbekannter Absender")+' · '+esc(Number.isFinite(time.getTime())?stamp.format(time):"")+'</small></div><span class="tp-ticket-company">'+esc(m.company_name||"Firma manuell zuordnen")+'</span></div>'+
++     return '<article class="tp-ticket-card tp-ticket-panel"><div class="tp-ticket-head"><div><h3>'+esc(m.subject)+'</h3><small>'+esc(m.sender||"Unbekannter Absender")+' · '+esc(Number.isFinite(time.getTime())?stamp.format(time):"")+'</small></div><span class="tp-ticket-company">'+companyLabel(companyById(companies(),m.company_id),m.company_name||"Firma manuell zuordnen")+'</span></div>'+
+      '<details class="tp-mail-text"><summary>E-Mail-Text anzeigen</summary><p>'+esc(m.body||"Kein Nachrichtentext.")+'</p></details><div class="tp-ticket-actions">'+(archived?'<button type="button" class="subtle tp-mail-action" data-mail-action="restore" data-mail-row="'+i+'">Wiederherstellen</button>':'<button type="button" class="primary tp-mail-action" data-mail-action="adopt" data-mail-row="'+i+'">Als Ticket übernehmen</button><button type="button" class="subtle tp-mail-action" data-mail-action="discard" data-mail-row="'+i+'">Ticket verwerfen</button>')+'</div></article>';
+     }).join("")+'</div>':'<p role="status">'+(archived?"Keine verworfenen Vorschläge.":"Keine offenen E-Mail-Vorschläge. Neue Einträge erscheinen nach dem Postfachimport.")+'</p>');
+    bind();
+diff --git a/cloud/public/extended.js b/cloud/public/extended.js
+index 3a738f0..dba3bad 100644
+--- a/cloud/public/extended.js
++++ b/cloud/public/extended.js
+@@ -1,3 +1,4 @@
++import {companyById,companyLabel} from "./company-color.js";
+ 
+ import {runTableCommand,TABLE_MAX_ROWS,TABLE_MAX_COLS} from "./table-editor.js";
+ const BUCKET="tp-private-files";
+@@ -242,7 +243,7 @@ export function createFeatures({db,state,esc,fmt,notice,fail,refresh,company,ope
+    const count=validDocs().filter(d=>d.project_id===p.id).length+validFiles().filter(f=>f.project_id===p.id).length;
+    const tasks=projectTaskRows(p.id);
+    const openTasks=tasks.filter(t=>t.status==="open").length;
+-   html+='<div class="item"><div class="meta"><span class="pill gold">'+esc(company(p.company_id))+'</span><span class="pill">'+esc({active:"Aktiv",paused:"Pausiert",done:"Abgeschlossen"}[p.status]||p.status)+'</span></div>';
++   html+='<div class="item"><div class="meta"><span class="pill gold">'+companyLabel(companyById(state.companies,p.company_id),company(p.company_id))+'</span><span class="pill">'+esc({active:"Aktiv",paused:"Pausiert",done:"Abgeschlossen"}[p.status]||p.status)+'</span></div>';
+    if(!owns(p))html+='<p class="muted">Mit dir geteilt</p>';
+    html+='<h3>'+esc(p.name)+'</h3><p>'+esc(p.summary||htmlText(p.content_html).slice(0,200)||"Noch keine Projektnotizen")+'</p>';
+    html+='<div class="actions"><button type="button" data-project-open="'+p.id+'">Projekt öffnen</button>'+(owns(p)?shareButton(p.id)+'<button type="button" class="subtle danger" data-project-delete="'+p.id+'">Projekt löschen</button>':"")+'<span class="tp-project-count">'+openTasks+' offene Aufgaben</span><span class="muted">'+tasks.length+' Aufgaben · '+count+' Dokumente/Dateien</span></div></div>';
+diff --git a/cloud/public/index.html b/cloud/public/index.html
+index 6f313b0..43887e6 100644
+--- a/cloud/public/index.html
++++ b/cloud/public/index.html
+@@ -62,7 +62,7 @@ html[data-startup-pending] body>:not(#tp-startup-screen){visibility:hidden!impor
+  </div>
+  <small id="tp-remind-hint" class="tp-due-hint" aria-live="polite">Schnellauswahl jeweils 17:00 Uhr, oder Datum und Uhrzeit oben selbst festlegen.</small>
+ </div></div><div class="panel" style="margin-top:12px"><h3>Anhänge und Word-Dokumente</h3><div id="entry-attachments"></div></div><div class="modal-actions"><button type="button" class="subtle" data-close>Abbrechen</button><button class="primary">Speichern</button></div></form></dialog>
+-<dialog id="company-editor"><form id="company-form"><div class="modal-header"><h2>Firma</h2><button type="button" class="close" data-close>×</button></div><input type="hidden" id="company-id"><label>Firmenname *<input id="company-name" required maxlength="160"></label><fieldset><legend>Ansprechpartner 1</legend><label>Name<input id="company-contact"></label><label>Telefon<input id="company-phone" type="tel"></label><label>E-Mail<input type="email" id="company-email"></label></fieldset><fieldset><legend>Ansprechpartner 2 (optional)</legend><label>Name<input id="company-contact2"></label><label>Telefon<input id="company-phone2" type="tel"></label><label>E-Mail<input type="email" id="company-email2"></label></fieldset><fieldset><legend>Telefonkennwort (optional)</legend><label>Telefonkennwort<input id="company-phone-password" type="password" maxlength="256" autocomplete="off"></label><div class="tp-ticket-actions"><button type="button" id="company-secret-eye" aria-label="Telefonkennwort anzeigen">👁 Anzeigen</button><button type="button" id="company-secret-copy">Kopieren</button><button type="button" id="company-secret-clear">Entfernen</button></div><small id="company-secret-status" role="status"></small></fieldset><div class="modal-actions"><button type="button" class="subtle" data-close>Abbrechen</button><button class="primary">Speichern</button></div></form></dialog>
++<dialog id="company-editor"><form id="company-form"><div class="modal-header"><h2>Firma</h2><button type="button" class="close" data-close>×</button></div><input type="hidden" id="company-id"><label>Firmenname *<input id="company-name" required maxlength="160"></label><fieldset><legend>Firmenfarbe</legend><div class="tp-company-color-fields"><label><input id="company-use-color" type="checkbox"> Eigene Farbe</label><label>Farbe wählen<input id="company-color" type="color" value="#59b9ef" disabled></label><span id="company-color-preview">Vorschau</span></div><small>Ohne eigene Farbe gilt das aktuelle Season-Design.</small></fieldset><fieldset><legend>Ansprechpartner 1</legend><label>Name<input id="company-contact"></label><label>Telefon<input id="company-phone" type="tel"></label><label>E-Mail<input type="email" id="company-email"></label></fieldset><fieldset><legend>Ansprechpartner 2 (optional)</legend><label>Name<input id="company-contact2"></label><label>Telefon<input id="company-phone2" type="tel"></label><label>E-Mail<input type="email" id="company-email2"></label></fieldset><fieldset><legend>Telefonkennwort (optional)</legend><label>Telefonkennwort<input id="company-phone-password" type="password" maxlength="256" autocomplete="off"></label><div class="tp-ticket-actions"><button type="button" id="company-secret-eye" aria-label="Telefonkennwort anzeigen">👁 Anzeigen</button><button type="button" id="company-secret-copy">Kopieren</button><button type="button" id="company-secret-clear">Entfernen</button></div><small id="company-secret-status" role="status"></small></fieldset><div class="modal-actions"><button type="button" class="subtle" data-close>Abbrechen</button><button class="primary">Speichern</button></div></form></dialog>
+ <dialog id="solution-dialog" aria-labelledby="solution-heading">
+ <form id="solution-form">
+ <div class="modal-header"><h2 id="solution-heading">Aufgabe abschließen</h2><button type="button" class="close" data-close aria-label="Schließen">×</button></div>
+diff --git a/cloud/public/it-devices.js b/cloud/public/it-devices.js
+index d4aebf1..4460f5b 100644
+--- a/cloud/public/it-devices.js
++++ b/cloud/public/it-devices.js
+@@ -1,3 +1,4 @@
++import {companyById,companyLabel} from "./company-color.js";
+ import {deviceAttachmentMarkup,isSmartphonePwa,mountDeviceAttachments} from "./device-attachments.js";
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ export const deviceStatuses=Object.freeze({in_use:"In Verwendung",stock:"Auf Lager",repair:"In Reparatur",defective:"Defekt",retired:"Ausgemustert"});
+@@ -13,8 +14,8 @@ export function filterDevices(rows,{search="",firm="",category="",status="",sort
+  .sort((a,b)=>sort==="name"?a.name.localeCompare(b.name,"de"):sort==="newest"?Number(b.inventory_number)-Number(a.inventory_number):Number(a.inventory_number)-Number(b.inventory_number));
+ }
+ function deviceCard(d,companies,members){
+- const meta=[company(d,companies),d.location,d.manufacturer,d.model,employee(d,members)].filter(Boolean).join(" · ");
+- return '<article class="tp-ticket-panel tp-device-card"><header class="tp-device-card-header"><div><small class="tp-device-card-inventory">INVENTAR #'+esc(d.inventory_number)+'</small><h3>'+esc(d.name)+'</h3></div><span class="tp-device-status">'+esc(deviceStatuses[d.status]||d.status)+'</span></header><div class="tp-device-card-info"><p class="tp-device-card-serial">Seriennummer: <b>'+esc(d.serial_number)+'</b></p>'+(meta?'<p class="tp-device-card-meta">'+esc(meta)+'</p>':'')+'</div><div class="tp-ticket-actions"><button type="button" data-device-detail="'+esc(d.id)+'">Details / Tickethistorie</button><button type="button" data-device-edit="'+esc(d.id)+'">✎ Bearbeiten</button></div></article>';
++ const firm=companyById(companies,d.company_id),meta=[firm?companyLabel(firm):"",...[d.location,d.manufacturer,d.model,employee(d,members)].filter(Boolean).map(esc)].filter(Boolean).join(" · ");
++ return '<article class="tp-ticket-panel tp-device-card"><header class="tp-device-card-header"><div><small class="tp-device-card-inventory">INVENTAR #'+esc(d.inventory_number)+'</small><h3>'+esc(d.name)+'</h3></div><span class="tp-device-status">'+esc(deviceStatuses[d.status]||d.status)+'</span></header><div class="tp-device-card-info"><p class="tp-device-card-serial">Seriennummer: <b>'+esc(d.serial_number)+'</b></p>'+(meta?'<p class="tp-device-card-meta">'+meta+'</p>':'')+'</div><div class="tp-ticket-actions"><button type="button" data-device-detail="'+esc(d.id)+'">Details / Tickethistorie</button><button type="button" data-device-edit="'+esc(d.id)+'">✎ Bearbeiten</button></div></article>';
+ }
+ export function deviceLabel(d){return String(d.inventory_number)+" – "+d.name;}
+ export function devicePickerMarkup(){return '<fieldset class="tp-device-picker" data-device-picker><legend>IT-Geräte / Inventarnummern</legend><label>Geräte suchen<input type="search" data-device-search placeholder="Inventarnummer, Seriennummer oder Gerätename"></label><div data-device-selected></div><div class="tp-device-results" data-device-results></div><small>Optional · mehrere Geräte auswählbar</small></fieldset>';}
+@@ -86,7 +87,7 @@ export function createDeviceCenter({db,config,userId,isAdmin=()=>false,companies
+    tickets.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+    const done=tickets.filter(t=>t.status==="closed").length,open=tickets.filter(t=>["open","accepted"].includes(t.status)).length;
+    const facts=[["Seriennummer",d.serial_number],["Firma",company(d,companies())],["Standort",d.location],["Kategorie",d.category],["Hersteller",d.manufacturer],["Modell",d.model],["Mitarbeiter",employee(d,members())],["Anschaffung",day(d.purchased_on)],["Status",deviceStatuses[d.status]],["Notizen",d.notes]];
+-   dlg.innerHTML='<div class="tp-ticket-head"><h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><button type="button" data-edit-detail>✎ Bearbeiten</button></div><div class="tp-device-fields">'+facts.map(([k,v])=>'<div><small class="muted">'+esc(k)+'</small><p class="tp-device-value">'+esc(v||"–")+'</p></div>').join("")+'</div>'+deviceAttachmentMarkup(isSmartphonePwa(dlg.ownerDocument.defaultView))+'<h3>Tickethistorie</h3><div class="tp-device-stats">'+[["Alle Tickets",tickets.length],["Offen / in Bearbeitung",open],["Abgeschlossen",done],["Letztes Ticket",day(tickets[0]?.created_at)]].map(([label,n])=>'<div class="metric"><strong>'+esc(n)+'</strong><span>'+esc(label)+'</span></div>').join("")+'</div><div class="tp-device-history">'+(tickets.map(t=>'<article class="item"><strong>'+esc(companies().find(c=>c.id===t.company_id)?.name||"Unbekannt")+'</strong><h4>'+esc(t.title)+'</h4><p>'+esc(day(t.created_at))+' · '+esc(priorities[t.priority]||t.priority)+' · '+esc(ticketStatuses[t.status]||t.status)+'</p><p>Bearbeiter: '+esc(members().find(m=>m.user_id===t.assignee_id)?.display_name||"–")+' · Abschluss: '+esc(day(closed.get(String(t.id))))+'</p><button type="button" data-open-ticket="'+esc(t.id)+'">Ticket öffnen</button></article>').join("")||'<p>Keine verknüpften Tickets.</p>')+'</div><button type="button" data-close-detail>Schließen</button>';
++   dlg.innerHTML='<div class="tp-ticket-head"><h2 id="tp-device-dialog-title">#'+esc(d.inventory_number)+' · '+esc(d.name)+'</h2><button type="button" data-edit-detail>✎ Bearbeiten</button></div><div class="tp-device-fields">'+facts.map(([k,v])=>'<div><small class="muted">'+esc(k)+'</small><p class="tp-device-value">'+(k==="Firma"?companyLabel(companyById(companies(),d.company_id),"–"):esc(v||"–"))+'</p></div>').join("")+'</div>'+deviceAttachmentMarkup(isSmartphonePwa(dlg.ownerDocument.defaultView))+'<h3>Tickethistorie</h3><div class="tp-device-stats">'+[["Alle Tickets",tickets.length],["Offen / in Bearbeitung",open],["Abgeschlossen",done],["Letztes Ticket",day(tickets[0]?.created_at)]].map(([label,n])=>'<div class="metric"><strong>'+esc(n)+'</strong><span>'+esc(label)+'</span></div>').join("")+'</div><div class="tp-device-history">'+(tickets.map(t=>'<article class="item"><strong>'+companyLabel(companyById(companies(),t.company_id),"Unbekannt")+'</strong><h4>'+esc(t.title)+'</h4><p>'+esc(day(t.created_at))+' · '+esc(priorities[t.priority]||t.priority)+' · '+esc(ticketStatuses[t.status]||t.status)+'</p><p>Bearbeiter: '+esc(members().find(m=>m.user_id===t.assignee_id)?.display_name||"–")+' · Abschluss: '+esc(day(closed.get(String(t.id))))+'</p><button type="button" data-open-ticket="'+esc(t.id)+'">Ticket öffnen</button></article>').join("")||'<p>Keine verknüpften Tickets.</p>')+'</div><button type="button" data-close-detail>Schließen</button>';
+    if(db.storage)attachmentPanel=mountDeviceAttachments(dlg.querySelector(".tp-device-attachments"),{db,config,device:id,user:u,admin:isAdmin(),active:current});
+    dlg.querySelector("[data-close-detail]").onclick=()=>{disposeAttachments();dlg.close();};dlg.querySelector("[data-edit-detail]").onclick=()=>editor(d);
+    dlg.querySelectorAll("[data-open-ticket]").forEach(b=>b.onclick=()=>{disposeAttachments();dlg.close();openTicket(b.dataset.openTicket);});
+diff --git a/cloud/public/sla.js b/cloud/public/sla.js
+index e08a62b..19bca8f 100644
+--- a/cloud/public/sla.js
++++ b/cloud/public/sla.js
+@@ -1,3 +1,4 @@
++import {companyById,companyLabel} from "./company-color.js";
+ import {ticketTextHtml,ticketEditorMarkup,mountTicketEditor,syncTicketEditor} from "./ticket-text-editor.js";
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const icon='<img src="./icons/hd-sla.svg" alt="" width="24" height="24">';
+@@ -17,7 +18,7 @@ export function companySlaOptions(companies,rows,empty="Firma auswählen"){
+  const ids=new Set(rows.map(r=>String(r.company_id)));
+  return '<option value="">'+esc(empty)+'</option>'+companies.slice().sort((a,b)=>compare(a.name,b.name)).map(c=>'<option value="'+esc(c.id)+'"'+(ids.has(String(c.id))?' data-sla="true"':'')+'>'+esc(c.name)+'</option>').join("");
+ }
+-const agreement=(row,label="")=>'<details class="tp-sla-agreement"><summary><strong>'+esc(row.title)+'</strong>'+(label?'<span>'+esc(label)+'</span>':"")+'</summary><div class="tp-rich-content">'+ticketTextHtml(row.body)+'</div></details>';
++const agreement=(row,label="",firm)=>'<details class="tp-sla-agreement"><summary><strong>'+esc(row.title)+'</strong>'+(label?'<span>'+companyLabel(firm,label)+'</span>':"")+'</summary><div class="tp-rich-content">'+ticketTextHtml(row.body)+'</div></details>';
+ export const ticketSlaMarkup='<section class="tp-ticket-sla" data-ticket-sla hidden aria-label="SLA der ausgewählten Firma"></section>';
+ export function mountTicketSla(form,db){
+  const select=form.elements.company,panel=form.querySelector("[data-ticket-sla]");
+@@ -49,7 +50,7 @@ export function createSlaCenter({document,db,userId,companies,notice,fail}){
+   const name=row=>names.get(String(row.company_id))||"Unbekannte Firma";
+   const list=rows.filter(r=>!company||String(r.company_id)===company).sort((a,b)=>direction*compare(name(a),name(b))||compare(a.title,b.title)||String(a.id).localeCompare(String(b.id)));
+   const target=el.querySelector("[data-sla-list]");
+-  target.innerHTML=list.length?list.map(r=>'<article class="tp-ticket-panel tp-sla-row">'+agreement(r,name(r))+'<button type="button" class="tp-ticket-edit-description tp-sla-edit" data-sla-edit="'+esc(r.id)+'" aria-label="SLA bearbeiten: '+esc(r.title)+'" title="SLA bearbeiten">'+pencil+'</button></article>').join(""):'<p class="tp-ticket-panel">'+(company?"Für diese Firma ist noch kein SLA hinterlegt.":"Noch keine SLAs hinterlegt.")+'</p>';
++  target.innerHTML=list.length?list.map(r=>'<article class="tp-ticket-panel tp-sla-row">'+agreement(r,name(r),companyById(companies(),r.company_id))+'<button type="button" class="tp-ticket-edit-description tp-sla-edit" data-sla-edit="'+esc(r.id)+'" aria-label="SLA bearbeiten: '+esc(r.title)+'" title="SLA bearbeiten">'+pencil+'</button></article>').join(""):'<p class="tp-ticket-panel">'+(company?"Für diese Firma ist noch kein SLA hinterlegt.":"Noch keine SLAs hinterlegt.")+'</p>';
+   for(const button of target.querySelectorAll("[data-sla-edit]")){
+    button.onclick=()=>{
+     const row=rows.find(r=>String(r.id)===button.dataset.slaEdit);
+diff --git a/cloud/public/tickets.css b/cloud/public/tickets.css
+index 852ed93..28038c8 100644
+--- a/cloud/public/tickets.css
++++ b/cloud/public/tickets.css
+@@ -535,3 +535,17 @@ dialog.tp-sla-dialog{box-sizing:border-box;width:min(1140px,calc(100vw - 24px));
+ .tp-ticket-card[data-ticket-folded="true"] > .tp-ticket-captured{display:block}
+ .tp-ticket-card[data-ticket-folded="true"] > :not(.tp-ticket-head,h3,.tp-ticket-captured,.tp-open-ticket-responses),
+ .tp-ticket-card[data-ticket-folded="true"] :is(.tp-ticket-number,.tp-ticket-edit-description){display:none}
++
++/* Explicit company labels keep their exact chosen color against a readable backdrop. */
++.tp-company-colored-label[data-company-color],
++.tp-company-search-input[data-company-color]:not(:focus),
++#company-color-preview[data-company-color]{
++ color:var(--tp-company-ink)!important;
++ background:var(--tp-company-paper)!important;
++}
++.tp-company-colored-label[data-company-color],#company-color-preview[data-company-color]{
++ padding:.04em .28em;border-radius:.32em;box-decoration-break:clone;-webkit-box-decoration-break:clone;overflow-wrap:anywhere;
++}
++.tp-company-color-fields{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:.35rem 0}
++.tp-company-color-fields label{display:flex;align-items:center;gap:.45rem;margin:0}
++#company-color{width:3.2rem;min-height:2rem;padding:.15rem;cursor:pointer}
+diff --git a/cloud/public/tickets.js b/cloud/public/tickets.js
+index ba43477..67e144e 100644
+--- a/cloud/public/tickets.js
++++ b/cloud/public/tickets.js
+@@ -1,3 +1,4 @@
++import {companyById,companyLabel} from "./company-color.js";
+ import {mountTicketSla,ticketSlaMarkup} from "./sla.js";
+ import {memberLabel} from "./profile-avatar.js";
+ import {validWorkCategory,workCategory,workCategoryField,workCategoryBadge} from "./work-categories.js";
+@@ -140,7 +141,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+  const uid=()=>userId();
+  const name=id=>data?.members.find(m=>m.user_id===id)?.display_name||"Unbekannt";
+  const person=id=>memberLabel(id,name(id));
+- const company=id=>data?.companies.find(c=>String(c.id)===String(id))?.name||"Unbekannt";
++ const companyMarkup=id=>companyLabel(companyById(data?.companies,id),"Unbekannt");
+  const date=s=>s?new Date(s).toLocaleString("de-AT"):"";
+  const options=(o,val)=>Object.entries(o).map(([k,v])=>'<option value="'+esc(k)+'"'+(String(val)===k?" selected":"")+'>'+esc(v)+'</option>').join("");
+  const memberOptions=()=>data.members.filter(m=>m.active).map(m=>'<label class="tp-ticket-check"><input type="checkbox" name="candidate" value="'+esc(m.user_id)+'"> '+memberLabel(m.user_id,m.display_name)+'</label>').join("");
+@@ -250,7 +251,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+    const directFiles=ticketFiles(t.id),linked=ticketDevices(t.id);
+    const folded=!expandedTickets.has(String(t.id)),foldLabel=folded?"Ticket aufklappen":"Ticket einklappen";
+    const captured=t.created_at?'<time datetime="'+esc(t.created_at)+'">'+esc(date(t.created_at))+'</time>':"–";
+-   return '<article data-ticket-folded="'+folded+'" data-ticket-id="'+esc(t.id)+'" class="tp-ticket-panel tp-ticket-card '+esc(t.priority)+'"><div class="tp-ticket-head"><div class="tp-ticket-identity"><small class="tp-ticket-number">#'+esc(t.id)+'</small><strong class="tp-ticket-company">'+esc(company(t.company_id))+'</strong></div><span class="tp-ticket-head-actions">'+(edit?'<button type="button" class="tp-ticket-edit-description" data-tp-action="edit-description" data-id="'+esc(t.id)+'" title="Ticket bearbeiten" aria-label="Ticket bearbeiten">✎</button>':'')+'<span class="tp-ticket-priority">'+esc(priorities[t.priority]||t.priority)+'</span><button type="button" class="tp-ticket-fold" aria-expanded="'+!folded+'" aria-label="'+foldLabel+'" title="'+foldLabel+'"><svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 5-5 5 5"/></svg></button></span></div><h3>'+esc(t.title)+'</h3><div class="tp-ticket-captured">Erfasst: '+captured+'</div>'+workCategoryBadge(t.work_category)+(t.recurring_series_id?'<span class="tp-recurring-badge">↻ Wiederkehrendes Ticket · '+esc(t.recurring_occurrence||"")+'</span>':"")+'<div class="tp-ticket-description tp-rich-content">'+ticketTextHtml(t.description,edit)+'</div>'+(edit&&hasTicketChecklist(t.description)?'<small class="tp-checklist-autosave" role="status">Checkliste · automatisch gespeichert</small>':'')+timerMarkup(t,data.times||[],uid())+'<div class="tp-ticket-meta"><b>'+esc(statuses[t.status]||t.status)+'</b><span>Erstellt von: '+person(t.creator_id)+'</span><span>'+esc(date(t.created_at))+'</span>'+(t.assignee_id?'<span>Bearbeiter: '+person(t.assignee_id)+'</span>':'')+'</div>'+(tab==="open"?openTicketResponseMarkup(cs,uid(),name):"")+(linked.length?'<div class="tp-device-links"><small>IT-Geräte:</small>'+linked.map(d=>'<button type="button" class="subtle" data-tp-action="device" data-id="'+esc(d.id)+'" title="'+esc(d.name)+'"><svg class="tp-season-device-icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1.7"/><path d="M8 11.5v2m-3 0h6"/></svg><span>'+esc(deviceLabel(d))+'</span></button>').join("")+'</div>':'')+ticketCommentsMarkup(events,person,data.files||[],uid(),isAdmin(),canContributeToTicket(t,uid(),isAdmin(),cs))+'<details><summary>Zuweisungen und Verlauf</summary>'+cs.map(c=>'<p>'+person(c.user_id)+' · '+esc(({pending:"Wartet",accepted:"Angenommen",declined:"Abgelehnt",withdrawn:"Anderweitig vergeben"})[c.response]||c.response)+'</p>').join("")+history.map(e=>'<div class="tp-ticket-event"><small>'+esc(date(e.created_at))+' · '+(e.actor_id?person(e.actor_id):"System")+' · '+esc(({created:"Erstellt",accepted:"Angenommen",declined:"Abgelehnt",closed:"Abgeschlossen",ticket_edited:"Ticketdaten bearbeitet",description_edited:"Beschreibung bearbeitet",five_day_reminder:"5-Tage-Erinnerung"})[e.kind]||e.kind)+'</small><div class="tp-rich-content">'+esc(e.message)+'</div></div>').join("")+'</details>'+(t.resolution?'<div class="tp-ticket-resolution"><b>Lösung</b><p>'+esc(t.resolution)+'</p></div>':'')+'<div class="tp-ticket-actions">'+(can?'<button type="button" data-tp-action="accept" data-id="'+esc(t.id)+'">✓ Annehmen</button><button type="button" data-tp-action="decline" data-id="'+esc(t.id)+'">× Ablehnen</button>':'')+(finish?'<button type="button" data-tp-action="close" data-id="'+esc(t.id)+'">Ticket abschließen</button>':'')+(t.status==="accepted"&&t.assignee_id===uid()?'<button type="button" data-tp-action="task" data-id="'+esc(t.id)+'" '+(imported?'disabled':'')+'>'+(imported?'Als Aufgabe übernommen':'Als Aufgabe übernehmen')+'</button>':'')+(t.status==="closed"&&(t.assignee_id===uid()||isAdmin())?(published?'<span class="pill green" role="status">✓ In Lösungsdatenbank übernommen</span>':'<button type="button" data-tp-action="publish" data-id="'+esc(t.id)+'">In Lösungsdatenbank übernehmen</button>'):'')+(comment?'<button type="button" data-tp-action="comment" data-id="'+esc(t.id)+'">Kommentar hinzufügen</button>':'')+((t.status!=="closed"&&(t.creator_id===uid()||t.assignee_id===uid()||isAdmin()))?'<button type="button" data-tp-action="reassign" data-id="'+esc(t.id)+'">Weiterleiten</button>':'')+(t.recurring_series_id&&t.creator_id===uid()?'<button type="button" data-tp-action="stop-recurring" data-id="'+esc(t.id)+'">Wiederholung beenden</button>':"")+'<button type="button" data-tp-action="files" data-id="'+esc(t.id)+'">📎 Anhänge'+(directFiles.length?' ('+directFiles.length+')':'')+'</button>'+'</div></article>';
++   return '<article data-ticket-folded="'+folded+'" data-ticket-id="'+esc(t.id)+'" class="tp-ticket-panel tp-ticket-card '+esc(t.priority)+'"><div class="tp-ticket-head"><div class="tp-ticket-identity"><small class="tp-ticket-number">#'+esc(t.id)+'</small><strong class="tp-ticket-company">'+companyMarkup(t.company_id)+'</strong></div><span class="tp-ticket-head-actions">'+(edit?'<button type="button" class="tp-ticket-edit-description" data-tp-action="edit-description" data-id="'+esc(t.id)+'" title="Ticket bearbeiten" aria-label="Ticket bearbeiten">✎</button>':'')+'<span class="tp-ticket-priority">'+esc(priorities[t.priority]||t.priority)+'</span><button type="button" class="tp-ticket-fold" aria-expanded="'+!folded+'" aria-label="'+foldLabel+'" title="'+foldLabel+'"><svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 5-5 5 5"/></svg></button></span></div><h3>'+esc(t.title)+'</h3><div class="tp-ticket-captured">Erfasst: '+captured+'</div>'+workCategoryBadge(t.work_category)+(t.recurring_series_id?'<span class="tp-recurring-badge">↻ Wiederkehrendes Ticket · '+esc(t.recurring_occurrence||"")+'</span>':"")+'<div class="tp-ticket-description tp-rich-content">'+ticketTextHtml(t.description,edit)+'</div>'+(edit&&hasTicketChecklist(t.description)?'<small class="tp-checklist-autosave" role="status">Checkliste · automatisch gespeichert</small>':'')+timerMarkup(t,data.times||[],uid())+'<div class="tp-ticket-meta"><b>'+esc(statuses[t.status]||t.status)+'</b><span>Erstellt von: '+person(t.creator_id)+'</span><span>'+esc(date(t.created_at))+'</span>'+(t.assignee_id?'<span>Bearbeiter: '+person(t.assignee_id)+'</span>':'')+'</div>'+(tab==="open"?openTicketResponseMarkup(cs,uid(),name):"")+(linked.length?'<div class="tp-device-links"><small>IT-Geräte:</small>'+linked.map(d=>'<button type="button" class="subtle" data-tp-action="device" data-id="'+esc(d.id)+'" title="'+esc(d.name)+'"><svg class="tp-season-device-icon" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1.7"/><path d="M8 11.5v2m-3 0h6"/></svg><span>'+esc(deviceLabel(d))+'</span></button>').join("")+'</div>':'')+ticketCommentsMarkup(events,person,data.files||[],uid(),isAdmin(),canContributeToTicket(t,uid(),isAdmin(),cs))+'<details><summary>Zuweisungen und Verlauf</summary>'+cs.map(c=>'<p>'+person(c.user_id)+' · '+esc(({pending:"Wartet",accepted:"Angenommen",declined:"Abgelehnt",withdrawn:"Anderweitig vergeben"})[c.response]||c.response)+'</p>').join("")+history.map(e=>'<div class="tp-ticket-event"><small>'+esc(date(e.created_at))+' · '+(e.actor_id?person(e.actor_id):"System")+' · '+esc(({created:"Erstellt",accepted:"Angenommen",declined:"Abgelehnt",closed:"Abgeschlossen",ticket_edited:"Ticketdaten bearbeitet",description_edited:"Beschreibung bearbeitet",five_day_reminder:"5-Tage-Erinnerung"})[e.kind]||e.kind)+'</small><div class="tp-rich-content">'+esc(e.message)+'</div></div>').join("")+'</details>'+(t.resolution?'<div class="tp-ticket-resolution"><b>Lösung</b><p>'+esc(t.resolution)+'</p></div>':'')+'<div class="tp-ticket-actions">'+(can?'<button type="button" data-tp-action="accept" data-id="'+esc(t.id)+'">✓ Annehmen</button><button type="button" data-tp-action="decline" data-id="'+esc(t.id)+'">× Ablehnen</button>':'')+(finish?'<button type="button" data-tp-action="close" data-id="'+esc(t.id)+'">Ticket abschließen</button>':'')+(t.status==="accepted"&&t.assignee_id===uid()?'<button type="button" data-tp-action="task" data-id="'+esc(t.id)+'" '+(imported?'disabled':'')+'>'+(imported?'Als Aufgabe übernommen':'Als Aufgabe übernehmen')+'</button>':'')+(t.status==="closed"&&(t.assignee_id===uid()||isAdmin())?(published?'<span class="pill green" role="status">✓ In Lösungsdatenbank übernommen</span>':'<button type="button" data-tp-action="publish" data-id="'+esc(t.id)+'">In Lösungsdatenbank übernehmen</button>'):'')+(comment?'<button type="button" data-tp-action="comment" data-id="'+esc(t.id)+'">Kommentar hinzufügen</button>':'')+((t.status!=="closed"&&(t.creator_id===uid()||t.assignee_id===uid()||isAdmin()))?'<button type="button" data-tp-action="reassign" data-id="'+esc(t.id)+'">Weiterleiten</button>':'')+(t.recurring_series_id&&t.creator_id===uid()?'<button type="button" data-tp-action="stop-recurring" data-id="'+esc(t.id)+'">Wiederholung beenden</button>':"")+'<button type="button" data-tp-action="files" data-id="'+esc(t.id)+'">📎 Anhänge'+(directFiles.length?' ('+directFiles.length+')':'')+'</button>'+'</div></article>';
+   }).join("")||'<p class="tp-ticket-panel">Keine Tickets in dieser Ansicht.</p>')+'</div><dialog id="tp-ticket-dialog" class="tp-ticket-dialog"></dialog>';
+   if(focusId){const match=[...el.querySelectorAll("[data-ticket-id]")].find(x=>x.dataset.ticketId===focusId);if(match){match.tabIndex=-1;match.focus({preventScroll:true});match.scrollIntoView?.({block:"center"});focusId=""}}
+   el.querySelectorAll(".tp-ticket-fold").forEach(button=>button.onclick=()=>{
+@@ -459,7 +460,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+    const t=data?.tickets.find(x=>String(x.id)===String(id));
+    if(!t||t.status!=="closed"||!(t.assignee_id===uid()||isAdmin()))return;
+    dialog("Ticket #"+id+" in Lösungsdatenbank übernehmen",
+-    '<p class="muted">'+esc(company(t.company_id))+' · '+esc(t.title)+'</p>'+workCategoryBadge(t.work_category)+
++    '<p class="muted">'+companyMarkup(t.company_id)+' · '+esc(t.title)+'</p>'+workCategoryBadge(t.work_category)+
+     '<label>Lösungsbeschreibung *<textarea name="publish_solution" required minlength="3" maxlength="20000" rows="7">'+esc(t.resolution||"")+'</textarea></label><small>Du kannst den Lösungstext ergänzen oder korrigieren. Die Kategorie wird aus dem Ticket übernommen. Das abgeschlossene Ticket bleibt unverändert.</small>',
+     (f,btn)=>{const solution=String(f.get("publish_solution")||"").trim();if(solution.length<3||solution.length>20000){notice("Bitte eine Lösungsbeschreibung mit mindestens drei Zeichen eingeben.");return;}call("tp_publish_ticket_solution",{p_ticket:id,p_solution:solution},btn);});
+    const submit=document.querySelector("#tp-ticket-local-form button[type=submit]");
+@@ -474,7 +475,7 @@ export function createTicketCenter({db,userId,isAdmin,notice,fail,refreshApp,tic
+   }else if(a==="close"){
+    const t=data?.tickets.find(x=>String(x.id)===String(id));
+    if(!t||t.status!=="accepted"||!(t.assignee_id===uid()||isAdmin()))return;
+-   dialog("Ticket abschließen",'<p class="muted">'+esc(company(t.company_id))+' · '+esc(t.title)+'</p>'+workCategoryBadge(t.work_category)+
++   dialog("Ticket abschließen",'<p class="muted">'+companyMarkup(t.company_id)+' · '+esc(t.title)+'</p>'+workCategoryBadge(t.work_category)+
+     '<label><span data-ticket-close-label>Lösungsbeschreibung (optional)</span><textarea name="message" maxlength="20000" rows="6" aria-describedby="tp-ticket-close-hint"></textarea></label>'+
+     '<label class="tp-ticket-check"><input type="checkbox" name="save_solution" value="yes"><span>Problemlösung in der Lösungsdatenbank speichern</span></label>'+
+     '<small id="tp-ticket-close-hint" data-ticket-close-hint>Das Ticket wird erledigt, ohne einen neuen Eintrag in der Lösungsdatenbank anzulegen.</small>',
+diff --git a/cloud/tests/company-color-smoke.mjs b/cloud/tests/company-color-smoke.mjs
+new file mode 100644
+index 0000000..4b5d7f3
+--- /dev/null
++++ b/cloud/tests/company-color-smoke.mjs
+@@ -0,0 +1,37 @@
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { JSDOM } from "jsdom";
++import { createCompanyEditor } from "../public/company-editor.js";
++import { companyColor, companyColorStyle, companyLabel, uniqueCompanyByName } from "../public/company-color.js";
++import { installCompanySearch } from "../public/company-search.js";
++const markup=readFileSync(new URL("../public/index.html",import.meta.url),"utf8").match(/<dialog id="company-editor">[\s\S]*?<\/dialog>/)[0];
++const {window}=new JSDOM('<body>'+markup+'<select id="entry-company"><option value="">Firma</option><option value="c" data-sla="true">Testfirma</option></select></body>');
++const doc=window.document,$=id=>doc.getElementById(id);
++$("company-editor").showModal=function(){this.open=true;};
++$("company-editor").close=function(){this.open=false;this.dispatchEvent(new window.Event("close"));};
++const list=[], errors=[];
++const db={from:()=>({insert(v){list.push(v);return this;},update(v){list.push(v);return this;},eq(k,v){assert.equal(v,"c");return this;},async select(){return {data:[{id:"c"}]};}})};
++const editor=createCompanyEditor({document:doc,db,userId:()=>"test",notice:()=>{},fail:e=>errors.push(e),refresh:async()=>{}});
++const event=(el,type)=>el.dispatchEvent(new window.Event(type,{bubbles:true,cancelable:true}));
++const submit=async()=>{event($("company-form"),"submit");await new Promise(r=>setImmediate(r));};
++editor.open();assert.equal($("company-color").disabled,true);
++$("company-name").value="Testfirma";$("company-use-color").checked=true;event($("company-use-color"),"change");
++$("company-color").value="#1122aa";event($("company-color"),"input");
++assert.equal($("company-color-preview").style.getPropertyValue("--tp-company-ink"),"#1122aa");
++await submit();assert.equal(list[0].display_color,"#1122aa");assert.equal(list[0].owner_id,"test");
++editor.open({id:"c",name:"Testfirma",display_color:"#1122aa"});assert.equal($("company-color").value,"#1122aa");
++$("company-use-color").checked=false;event($("company-use-color"),"change");await submit();assert.equal(list[1].display_color,null);assert.deepEqual(errors,[]);
++assert.equal(companyColor("#00ABE1"),"#00abe1");
++assert.equal(companyColorStyle('#00abe1" onclick="alert(1)'),"");
++assert.match(companyLabel({name:"<b>Firma</b>",display_color:"#000000"}),/&lt;b&gt;Firma&lt;\/b&gt;/);
++assert.equal(companyLabel({name:"Firma"}),"Firma");
++assert.equal(uniqueCompanyByName([{name:"Firma"},{name:"Firma"}],"Firma"),undefined);
++const search=installCompanySearch(doc,id=>id==="c"?{display_color:"#1122aa"}:undefined);
++const select=$("entry-company"),input=doc.querySelector(".tp-company-search-input");
++input.focus();
++const item=doc.querySelector(".tp-company-result [data-company-color]");
++assert.equal(item.textContent,"Testfirma");assert.equal(item.parentNode.querySelector(".tp-sla-badge").textContent,"SLA");
++select.value="c";event(select,"change");assert.equal(input.style.getPropertyValue("--tp-company-ink"),"#1122aa");
++select.value="";event(select,"change");assert.equal(input.hasAttribute("data-company-color"),false);
++search.disconnect();
++console.log("Company colors: create/edit/remove, safe names, preview, fallback, company search and SLA badge");
+diff --git a/cloud/tests/ticket-experience-browser.mjs b/cloud/tests/ticket-experience-browser.mjs
+index ca41f24..d62af42 100644
+--- a/cloud/tests/ticket-experience-browser.mjs
++++ b/cloud/tests/ticket-experience-browser.mjs
+@@ -18,13 +18,13 @@ import {applySeasonDesign} from "/PREFIXseason-design.js";
+ import {installCompanySearch} from "/PREFIXcompany-search.js";
+ import {createExchangeInbox} from "/PREFIXexchange-inbox.js";
+ import {createSlaCenter} from "/PREFIXsla.js";
+-installCompanySearch(document);
++installCompanySearch(document,id=>fixture.tp_companies.find(c=>String(c.id)===id));
+ const fixture={tp_tickets:[
+ {id:1,title:"Dringend",description:"- [ ] Prüfen",priority:"urgent",created_at:"2026-12-01T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
+ {id:2,title:"Niedrig",description:"Beispiel",priority:"low",created_at:"2026-12-02T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"IT"},
+ {id:3,title:"Hoch",description:"Beispiel",priority:"high",created_at:"2026-11-30T08:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Softline"},
+ {id:4,title:"Normal",description:"Beispiel",priority:"normal",created_at:"2026-12-01T09:00:00Z",status:"open",creator_id:"u",company_id:"c",work_category:"Sonstiges"}],
+-tp_companies:[{id:"c",name:"LGH Hippach"},{id:"b",name:"Müller Innsbruck"},...Array.from({length:18},(_,i)=>({id:"long-"+i,name:"Zentrale "+(i+1)+" mit einem sehr langen Firmennamen für die Layoutprüfung"}))],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
++tp_companies:[{id:"c",name:"LGH Hippach",display_color:"#4466aa"},{id:"b",name:"Müller Innsbruck"},...Array.from({length:18},(_,i)=>({id:"long-"+i,name:"Zentrale "+(i+1)+" mit einem sehr langen Firmennamen für die Layoutprüfung"}))],tp_members:[{user_id:"u",active:true,display_name:"Test"}],tp_ticket_events:[{id:1,ticket_id:1,kind:"comment",actor_id:"u",created_at:"2026-12-01T10:00:00Z",message:"  Alte Zeile\\n\\n    - [[b]]Eingerückte Liste[[/b]]\\n<img src=x onerror=alert(1)>"}]};
+ const mailRows=[
+  {id:"mail-1",subject:"Etikettendrucker aus Mail",sender:"support@example.test",body:"Bitte prüfen. <img src=x onerror=alert(1)>",company_id:"c",company_name:"LGH Hippach",received_at:"2026-12-03T08:30:00Z",state:"pending"},
+  {id:"mail-2",subject:"Ohne Firmenzuordnung",sender:"unknown@example.test",body:"Dies ist eine Testmail.",received_at:"2026-12-03T08:10:00Z",state:"pending"}];
+@@ -155,6 +155,7 @@ try{
+    if(await target.isVisible())await target.click();
+   };
+   assert.deepEqual(await page.locator(".tp-ticket-card").evaluateAll(cards=>cards.map(c=>c.dataset.ticketFolded)),["true","true","true","true"],"All tickets start folded even after fresh sign-in");
++  assert.equal(await card(1).locator(".tp-ticket-company [data-company-color]").evaluate(e=>getComputedStyle(e).color),"rgb(68, 102, 170)");
+   const dialog=page.locator("#tp-ticket-dialog");
+   const checkGeometry=async()=>{
+    await dialog.waitFor({state:"visible"});const box=await dialog.boundingBox(),rich=await dialog.locator(".tp-rich-surface").boundingBox();

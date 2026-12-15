@@ -94,6 +94,9 @@ jobs:
       - name: Apply TEST default collapsed ticket cards overlay
         working-directory: source
         run: git apply --check ../patches/2.2.68-start-tickets-collapsed.patch && git apply ../patches/2.2.68-start-tickets-collapsed.patch
+      - name: Apply TEST company color overlay
+        working-directory: source
+        run: git apply --check ../patches/2.2.70-company-colors.patch && git apply ../patches/2.2.70-company-colors.patch
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -109,7 +112,7 @@ jobs:
           node cloud/build-staging.mjs
           node -e 'const fs=require("fs");const s=fs.readFileSync("cloud/staging-preview/config.js","utf8");if(!s.includes("cpycfxolqpidfjbhhsmr")||s.includes("ilmwoapvcluoravpsrjv")||s.includes("hgdexyvtgfffcasfpjyu")||!s.includes("sb_publishable_"))throw Error("Wrong database");'
           for f in cloud/staging-preview/*.js; do node --check "$f"; done
-          node --check cloud/staging-preview/rht-v2268-app.js
+          node --check cloud/staging-preview/rht-v2270-app.js
           touch cloud/staging-preview/.nojekyll
       - name: Test company search interactions
         working-directory: source
@@ -121,6 +124,7 @@ jobs:
           node cloud/tests/project-delete-smoke.mjs || status=1
           node cloud/tests/task-project-selector-smoke.mjs || status=1
           node cloud/tests/it-service-smoke.mjs || status=1
+          node cloud/tests/company-color-smoke.mjs || status=1
           node cloud/tests/company-search-smoke.mjs || status=1
           node cloud/tests/tickets-smoke.mjs || status=1
           node cloud/tests/work-categories-smoke.mjs || status=1
