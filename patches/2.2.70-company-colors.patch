@@ -423,3 +423,12 @@ index ca41f24..d62af42 100644
    const dialog=page.locator("#tp-ticket-dialog");
    const checkGeometry=async()=>{
     await dialog.waitFor({state:"visible"});const box=await dialog.boundingBox(),rich=await dialog.locator(".tp-rich-surface").boundingBox();
+diff --git a/cloud/tests/tickets-smoke.mjs b/cloud/tests/tickets-smoke.mjs
+index 70beb69..3e5393c 100644
+--- a/cloud/tests/tickets-smoke.mjs
++++ b/cloud/tests/tickets-smoke.mjs
+@@ -21,3 +21,3 @@ const ticketSource=readFileSync(new URL("../public/tickets.js",import.meta.url),
+ const ticketStyle=readFileSync(new URL("../public/tickets.css",import.meta.url),"utf8");
+-assert.ok(ticketSource.includes(`class="tp-ticket-company">'+esc(company(t.company_id))`));
++assert.ok(ticketSource.includes(`class="tp-ticket-company">'+companyMarkup(t.company_id)`));
+ assert.match(ticketStyle,/\.tp-ticket-card \.tp-ticket-company\{font-size:1\.25rem;font-weight:750;color:var\(--season-ui-secondary,#7de8e0\);/);
